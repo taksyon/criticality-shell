@@ -24,6 +24,15 @@ remembers the newest it has shown by it); the heading's words are at most
 At least one line to try. Plain English, no code names where a plain word
 will do.
 
+## 2027-01-01 place-hints: A place shown as an icon says its name under the pointer
+
+With the file manager or the file picker narrow (tiled beside another
+window, say) the places are icons alone: the pointer resting on one now
+brings up its name and where it is.
+
+- Tile FUEL HANDLING beside another window so the places are icons, and
+  rest the pointer on one: its name comes up, with its path beside it.
+
 ## 2027-01-01 places-take-keys: The places light up and take the keys under the pointer
 
 In the file manager the column of places glows cyan while the pointer is in

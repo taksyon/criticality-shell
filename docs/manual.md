@@ -3464,7 +3464,8 @@ unmounts it), GTK bookmarks (**Marked**, less those in the station) and the
 last folders visited (**Recent**). Then two panes, each a folder as a list or a grid (Ctrl+G).
 Drag the edge between the places and the panes to make them wider or narrower
 (a double click there puts them back); the width is kept.
-Under about 1000 (text-sized) pixels the places shrink to icons, and under
+Under about 1000 (text-sized) pixels the places shrink to icons (rest the
+pointer on one for its name, and where it is: `Documents (~/Documents)`), and under
 about 640 only the pane the keys are in shows (Tab swaps). The window
 remembers each pane's folder, list or grid, the sort, hidden files and that width
 (`$XDG_STATE_HOME/criticality/files.json`).
@@ -9977,6 +9978,7 @@ other type a plate could be. Then run `tools/rig/run check_plates check_close_ke
 | `check_focus_edge.*` | the lit line round the part with the keys is never the window's last pixel (which Hyprland stretches as a window leaves fullscreen): one pixel in where the part reaches the window's edge, at each size, by where it is and by the pixels; nor is anything else lit, with the keys in the right pane of a split |
 | `check_editor_edges.check_tree_edge_goes_as_wide_as_the_text_lets_it` | in a narrow window the tree's edge drags past any share of it, to where the text has its least; narrower the tree gives way, wider it has the dragged width again; a width dragged in a wide window gives way by itself in a narrow one, and a drag there is that window's own |
 | `check_files_focus.check_the_places_take_the_keys_under_the_pointer` | the pointer coming into fuel handling's column of places lights its edge and no pane's; the arrows walk the places over their headings, Enter opens the one they are on in the pane the keys came from, which is lit again; Right gives them back; a menu up keeps them where they are |
+| `check_files_places.check_a_place_as_an_icon_says_what_it_is` | with the places as icons alone a pointer resting on one is told its name and where it is, in the file manager and in the file picker; a long path is left out, the trash is called that; wide again, a place has no hint |
 | `check_editor_focus.*` | the pointer going into the editor's tree, text (a pane of a split, another editor's tab) or vty gives it the keys and lights it; a name, a path, find, Vim's command line or a selection dragged out keeps them; one that rests takes nothing; on the bench Claude's box gives them up to a press only |
 | `check_markdown_tasks.*` | a press on a task's box ticks it in Document control, the notes and a reply: the file's own `[ ]` and no other, the page staying where it is |
 | `check_editor_tabs.*` | the editor's tabs are one width, and the next tab's × comes under a still pointer after every close, in the middle, at the end and scrolled; the window goes down to its least size with the tab shown in sight and the scrollbar on its right edge |

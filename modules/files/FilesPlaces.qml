@@ -247,6 +247,22 @@ ListView {
         // the arrows are on it
         readonly property bool isCursor: root.hasKeys && root.cursor === index
         readonly property bool isHead: modelData.head !== undefined
+        // What a pointer resting on it is told. With the places as icons
+        // alone (the window narrow, or tiled), each one's name, and where it
+        // is when that is short and says more than the name; a file by its
+        // whole path either way.
+        readonly property string hint: {
+            if (isHead)
+                return "";
+            const path = modelData.path ?? "";
+            if (isFile)
+                return root.win.here.shortDir(path);
+            if (!root.win.slim)
+                return "";
+            const where = path === "" ? "not mounted" : path === "trash:" ? "the trash" : FilePicker.tilde(path);
+            return where.length > 40 || where === modelData.name ? modelData.name : modelData.name + " (" + where + ")";
+        }
+        readonly property alias tip: placeTip
         readonly property bool isFile: modelData.from === "opened"
         readonly property bool isHere: !isHead && modelData.path !== "" && (isFile ? root.win.here.currentPath : root.win.here.path) === modelData.path
         readonly property bool mounted: !!modelData.volume && modelData.path !== ""
@@ -383,10 +399,13 @@ ListView {
             }
             onPressAndHold: mouse => root.win.placeMenu(root.win.here, place.modelData, place, mouse.x, mouse.y, true)
 
-            // (which one it is, where the name alone does not say)
+            // (which one it is, where the name alone does not say: a file
+            // by its folder, and any place while they are icons alone)
             SetTip {
-                want: place.isFile && placeHit.containsMouse
-                text: place.isFile ? root.win.here.shortDir(place.modelData.path) : ""
+                id: placeTip
+
+                want: placeHit.containsMouse && !placeHit.pressed && place.hint !== ""
+                text: place.hint
             }
         }
         // how much is in the trash
