@@ -546,6 +546,17 @@ Singleton {
                 }
             ]));
     }
+    // These places of it in this order, in the rows they had between them
+    // (the rest stay where they are: the file picker shows it without the
+    // trash, and a place carried there goes past it).
+    function orderStation(paths: var): void {
+        const moved = paths.map(p => station.find(s => s.path === p)).filter(p => p);
+        const slots = moved.map(p => p.path);
+        let n = 0;
+        const out = station.map(p => slots.includes(p.path) ? moved[n++] : p);
+        if (out.some((p, i) => p.path !== station[i].path))
+            setStation(out);
+    }
     function removeFromStation(path: string): void {
         setStation(station.filter(p => p.path !== path));
     }

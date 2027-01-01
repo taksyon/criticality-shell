@@ -24,6 +24,17 @@ remembers the newest it has shown by it); the heading's words are at most
 At least one line to try. Plain English, no code names where a plain word
 will do.
 
+## 2027-01-01 station-drag-order: The station's places are dragged into order in the side bar
+
+A place of the station can be pressed and carried up or down to another
+row, in the file manager and in the file picker; the order is kept and the
+two share it. A plain click still opens the place.
+
+- In FUEL HANDLING press a place under STATION and drag it down two rows:
+  the others step aside, it stays where you let go, and the file picker
+  shows the same order.
+- With a finger: rest on a place until it lifts, then move it.
+
 ## 2027-01-01 place-hints: A place shown as an icon says its name under the pointer
 
 With the file manager or the file picker narrow (tiled beside another

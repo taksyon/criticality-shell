@@ -291,8 +291,8 @@ flicker of bad signal before they lock on.
   for good, a menu bar, a terminal docked below (Open VTY here, in the menu,
   puts it in that folder), a preview of the picture,
   video or PDF (page by page) under the cursor, a search inside files that opens each
-  match in the editor at its line, places of your own choice in a side bar
-  you can drag wider, two fingers across the touchpad for back and forward,
+  match in the editor at its line, places of your own choice, dragged into
+  the order you want, in a side bar you can drag wider, two fingers across the touchpad for back and forward,
   the keys in the pane or the column of places the pointer is in, its settings a key away, a deck
   that plays the sound under it or opens it in a trimmer, and a name cut short shown whole as the pointer
   rests on it.

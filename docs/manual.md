@@ -3797,6 +3797,16 @@ Every change is kept at once, in `files.json`. DONE, Escape or the plus again
 gives the panes back. The [file picker](#file-picker) has the same station and
 the same plus.
 
+A place is put in order in the side bar itself too: press one of the
+station's and take it up or down, and it goes with the pointer while the
+ones it passes step aside; let go, it stays there, and the order is kept (in
+the file picker as well, which shows the same station). A click that goes
+nowhere still opens the place. With a finger, rest on the place until it
+lifts, then move it: a finger that moves at once scrolls the places, and a
+hold let go where it began brings up the place's menu as it did. It is
+heard up and down (`lift`, `drop`; or `station-carry`, a sound of yours that
+goes round while it is in hand).
+
 #### Where folders open
 
 A folder opened from elsewhere in the shell (a link in the assistant, a
@@ -7538,10 +7548,11 @@ heard then. The others that look there first:
 | `open-folder`, `open-file` | the file manager and the file picker: a folder clicked open (or by Enter, or from the path or the places) that is now on show, and a folder unfolded in the editor's tree; a file handed to its application, or to whoever asked the picker | `tick` |
 | `files-drop` | the file manager: what was dragged let go on a folder, on the other directory, on a place or on a folder of the path | `tab` |
 | `osk-drag` | the on-screen keyboard being moved, round and round | `lift` and `drop` at either end |
+| `station-carry` | a place of the station in hand, in the file manager or the file picker, round and round | `lift` and `drop` at either end |
 | `board-wake` | the lock's board, as the machine wakes | `glitch` |
 | `wallpaper-set` | a new wallpaper fading in | `flap` |
 
-The two that go round want a file with no silence at its ends. The strokes
+Those that go round want a file with no silence at its ends. The strokes
 are silent with animations off, as all of them are.
 `sounds.muted` goes by the name played, so muting `"panel"` leaves those.
 
@@ -9979,6 +9990,7 @@ other type a plate could be. Then run `tools/rig/run check_plates check_close_ke
 | `check_editor_edges.check_tree_edge_goes_as_wide_as_the_text_lets_it` | in a narrow window the tree's edge drags past any share of it, to where the text has its least; narrower the tree gives way, wider it has the dragged width again; a width dragged in a wide window gives way by itself in a narrow one, and a drag there is that window's own |
 | `check_files_focus.check_the_places_take_the_keys_under_the_pointer` | the pointer coming into fuel handling's column of places lights its edge and no pane's; the arrows walk the places over their headings, Enter opens the one they are on in the pane the keys came from, which is lit again; Right gives them back; a menu up keeps them where they are |
 | `check_files_places.check_a_place_as_an_icon_says_what_it_is` | with the places as icons alone a pointer resting on one is told its name and where it is, in the file manager and in the file picker; a long path is left out, the trash is called that; wide again, a place has no hint |
+| `check_files_station.check_a_place_is_carried_to_another_row` | a place of the station pressed and taken down goes with the pointer, the rows it passes step aside, and it stays where it is let go: kept in files.json and over the window, heard up and down, nothing opened; let go where it came from changes nothing; a click still opens; the file picker has the order, and one carried there goes past the trash it does not show |
 | `check_editor_focus.*` | the pointer going into the editor's tree, text (a pane of a split, another editor's tab) or vty gives it the keys and lights it; a name, a path, find, Vim's command line or a selection dragged out keeps them; one that rests takes nothing; on the bench Claude's box gives them up to a press only |
 | `check_markdown_tasks.*` | a press on a task's box ticks it in Document control, the notes and a reply: the file's own `[ ]` and no other, the page staying where it is |
 | `check_editor_tabs.*` | the editor's tabs are one width, and the next tab's × comes under a still pointer after every close, in the middle, at the end and scrolled; the window goes down to its least size with the tab shown in sight and the scrollbar on its right edge |

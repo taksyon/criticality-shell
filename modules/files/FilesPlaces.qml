@@ -18,7 +18,9 @@ import qs.modules.settings
 // opened for whoever asks are among them (PickerRecents.qml): a click goes to
 // one, a double click takes it. With the keys (the pointer in the file
 // manager's side column gives them), the arrows walk the places and Enter
-// opens the one they are on, as a click does.
+// opens the one they are on, as a click does. A place of the station is
+// carried up or down to another row of it by the pointer (a finger holds it
+// first), and the order is kept: Files.orderStation.
 ListView {
     id: root
 
@@ -224,6 +226,56 @@ ListView {
             event.accepted = false;
     }
 
+    // ---- a place of the station carried to another row --------------------
+    // Nothing of the list changes while it is in hand (a row made anew
+    // would drop it): the row travels with the pointer and the ones it
+    // passes step aside, and the order is written as it is set down.
+    readonly property var stationRows: places.filter(p => p.from === "station").map(p => p.path)
+    readonly property real rowHeight: Tokens.t(32)
+    // its path ("" with none in hand), the row it came from and the one it
+    // is over, and how far it has travelled
+    property string carried: ""
+    property int carryFrom: -1
+    property int carryTo: -1
+    property real carryBy: 0
+    function lift(path: string): bool {
+        const at = stationRows.indexOf(path);
+        if (carried !== "" || at < 0 || stationRows.length < 2)
+            return false;
+        carryFrom = at;
+        carryTo = at;
+        carryBy = 0;
+        carried = path;
+        Sounds.carry("station-carry", 0.6);
+        return true;
+    }
+    function carry(by: real): void {
+        if (carried === "")
+            return;
+        carryBy = Math.max(-carryFrom * rowHeight, Math.min((stationRows.length - 1 - carryFrom) * rowHeight, by));
+        carryTo = carryFrom + Math.round(carryBy / rowHeight);
+    }
+    // down where it is (`keep`), or back where it came from
+    function setDown(keep: bool): void {
+        if (carried === "")
+            return;
+        const order = stationRows.slice();
+        if (keep && carryTo !== carryFrom)
+            order.splice(carryTo, 0, order.splice(carryFrom, 1)[0]);
+        else
+            keep = false;
+        carried = "";
+        carryFrom = -1;
+        carryTo = -1;
+        carryBy = 0;
+        Sounds.putDown("station-carry");
+        // (once the press is over: the rows are made anew by it)
+        if (keep)
+            Qt.callLater(() => Files.orderStation(order));
+    }
+    Component.onDestruction: if (carried !== "")
+        Sounds.stop("station-carry")
+
     Coast {
         target: root
     }
@@ -270,13 +322,40 @@ ListView {
         // on its way out, with a question (the drives panel has it)
         readonly property bool asks: !!modelData.drive && (Drives.outs[modelData.drive.path]?.asks ?? false)
 
+        // its row among the station's (-1: not one of them)
+        readonly property int slot: modelData.from === "station" ? root.stationRows.indexOf(modelData.path) : -1
+        readonly property bool isCarried: slot >= 0 && root.carried === modelData.path
+        // in hand it goes with the pointer; passed by the one in hand, a row
+        // towards where that came from
+        readonly property real shift: root.carried === "" || slot < 0 ? 0 : isCarried ? root.carryBy : root.carryFrom < slot && slot <= root.carryTo ? -root.rowHeight : root.carryTo <= slot && slot < root.carryFrom ? root.rowHeight : 0
+
+        // (over the rows it passes)
+        z: isCarried ? 2 : 0
+        transform: Translate {
+            y: place.shift
+
+            Behavior on y {
+                enabled: root.carried !== "" && !place.isCarried && root.visible
+
+                NumberAnimation {
+                    duration: Tokens.anim.fast
+                    easing.type: Easing.OutCubic
+                }
+            }
+        }
+        // set down while this press lasts: the rows are made anew
+        Component.onDestruction: if (placeHit.carries)
+            root.setDown(false)
+
         width: ListView.view.width
         height: isHead ? (!root.win.slim ? Tokens.t(26) : modelData.station ? Tokens.t(28) : Tokens.t(10)) : Tokens.t(32)
 
         Rectangle {
             anchors.fill: parent
             visible: !place.isHead
-            color: place.isHere ? Colours.alpha(Colours.coolant, 0.14) : placeHit.containsMouse ? Colours.surface1 : "transparent"
+            color: place.isCarried ? Colours.surface1 : place.isHere ? Colours.alpha(Colours.coolant, 0.14) : placeHit.containsMouse ? Colours.surface1 : "transparent"
+            border.width: place.isCarried ? 1 : 0
+            border.color: Colours.displayCoolant
         }
         Rectangle {
             visible: place.isHere
@@ -385,7 +464,62 @@ ListView {
             enabled: !place.isHead
             hoverEnabled: true
             acceptedButtons: Qt.LeftButton | Qt.RightButton
+            cursorShape: place.isCarried ? Qt.ClosedHandCursor : Qt.ArrowCursor
+
+            // A place of the station is carried: by the pointer as soon as
+            // it has gone a little way, by a finger once it has rested on
+            // it (a finger that moves at once scrolls the list, and a hold
+            // let go where it began is the menu, as on any other place).
+            property bool byFinger: false
+            // where the press went down, in the list
+            property real downY: 0
+            // this press has it in hand, by a hold
+            property bool carries: false
+            property bool byHold: false
+            // (the release that set it down is no click)
+            property bool wasCarried: false
+
+            onPressed: mouse => {
+                byFinger = mouse.source !== Qt.MouseEventNotSynthesized;
+                // (the list would take a pointer going up or down for a flick)
+                preventStealing = !byFinger && place.slot >= 0 && mouse.button === Qt.LeftButton;
+                downY = mapToItem(root, mouse.x, mouse.y).y;
+                wasCarried = false;
+                byHold = false;
+            }
+            onPositionChanged: mouse => {
+                if (!pressed || place.slot < 0 || !(mouse.buttons & Qt.LeftButton))
+                    return;
+                const y = mapToItem(root, mouse.x, mouse.y).y;
+                if (!carries) {
+                    if (byFinger || Math.abs(y - downY) < Tokens.t(6) || !root.lift(place.modelData.path))
+                        return;
+                    carries = true;
+                }
+                root.carry(y - downY);
+            }
+            onReleased: mouse => {
+                preventStealing = false;
+                if (!carries)
+                    return;
+                // (held, and let go where it was: the menu a hold is for)
+                const menu = byHold && Math.abs(root.carryBy) < Tokens.t(6);
+                carries = false;
+                wasCarried = true;
+                root.setDown(!menu);
+                if (menu)
+                    root.win.placeMenu(root.win.here, place.modelData, place, mouse.x, mouse.y, true);
+            }
+            onCanceled: {
+                preventStealing = false;
+                if (carries) {
+                    carries = false;
+                    root.setDown(false);
+                }
+            }
             onClicked: mouse => {
+                if (wasCarried)
+                    return;
                 if (mouse.button === Qt.RightButton)
                     root.win.placeMenu(root.win.here, place.modelData, place, mouse.x, mouse.y, false);
                 else {
@@ -397,14 +531,24 @@ ListView {
                 if (place.isFile && mouse.button === Qt.LeftButton)
                     root.win.take(place.modelData.path);
             }
-            onPressAndHold: mouse => root.win.placeMenu(root.win.here, place.modelData, place, mouse.x, mouse.y, true)
+            onPressAndHold: mouse => {
+                if (carries)
+                    return;
+                if (place.slot >= 0 && mouse.button === Qt.LeftButton && root.lift(place.modelData.path)) {
+                    carries = true;
+                    byHold = true;
+                    preventStealing = true;
+                    downY = mapToItem(root, mouse.x, mouse.y).y;
+                } else
+                    root.win.placeMenu(root.win.here, place.modelData, place, mouse.x, mouse.y, true);
+            }
 
             // (which one it is, where the name alone does not say: a file
             // by its folder, and any place while they are icons alone)
             SetTip {
                 id: placeTip
 
-                want: placeHit.containsMouse && !placeHit.pressed && place.hint !== ""
+                want: placeHit.containsMouse && !placeHit.pressed && root.carried === "" && place.hint !== ""
                 text: place.hint
             }
         }

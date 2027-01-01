@@ -2,10 +2,15 @@
 """The station, the places at the head of the file manager's side bar: the
 plus level with its name lays a sheet over the panes to add, take out, name
 and order them; a right click on a place has what can be done with it, by
-its kind; and what is changed is kept."""
+its kind; a place is carried to another row of the station by the pointer,
+in the file manager and in the file picker; and what is changed is kept."""
 
 import json
 import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import check_picker as picker  # noqa: E402
 
 RIG = {"group": "files-station", "timeout": 180, "size": (1800, 1000)}
 
@@ -222,3 +227,93 @@ def check_menu_on_a_place(rig):
     finally:
         rig.probe("Files.setStation(null)")
         _shut(rig)
+
+
+def check_a_place_is_carried_to_another_row(rig):
+    """A place of the station pressed and taken up or down goes with the
+    pointer, the rows it passes stepping aside, and stays where it is let
+    go: the order is kept, in files.json, and the file picker has it too,
+    where one is carried past the trash it does not show. Nothing is opened
+    by it, it is heard up and down, and a plain click still opens a place."""
+    mark = rig.mark()
+    home = rig.probe("Files.home")
+    more = [os.path.join(rig.home, "station-order", n) for n in ("ash", "birch")]
+    for d in more:
+        os.makedirs(d, exist_ok=True)
+    rig.probe("Files.setStation(%s) && 0" % json.dumps([{"path": p, "name": ""} for p in [home, "/", "trash:"] + more]))
+    _open(rig)
+    try:
+        paths = "Files.station.map(p => p.path)"
+        usual = rig.probe(paths)
+        assert usual == [home, "/", "trash:"] + more, usual
+        rig.probe("root.make(%s) && 0" % json.dumps(
+            "import QtQml\nimport qs.services\nConnections { objectName: 'stationSounds'; target: Sounds; property var said: []\n"
+            "function onAsked(what, name) { said.push(what + ' ' + name) } }"))
+        said = "root.made.find(o => o.objectName === 'stationSounds').said"
+        row = "(v => v.itemAtIndex(v.places.findIndex(p => p.path === %s)))(" + PLACES + ")"
+        root_row = row % json.dumps("/")
+
+        # in hand: it goes with the pointer, and the two it passes step up
+        a, b = _place(rig, "/"), _place(rig, usual[3])
+        rig.pointer.move(*a)
+        rig.pointer.press()
+        rig.pointer.glide(b[0], b[1] + 3, steps=20)
+        rig.wait_probe("[%s.carried, %s.carryFrom, %s.carryTo]" % (PLACES, PLACES, PLACES), ["/", 1, 3], 3)
+        h = rig.probe(PLACES + ".rowHeight")
+        rig.wait_for(lambda: rig.probe("[%s, %s].map(p => (v => v.itemAtIndex(v.places.findIndex(q => q.path === p)).shift)(%s))"
+                                       % (json.dumps(usual[2]), json.dumps(usual[3]), PLACES)) == [-h, -h], 3, what="the rows passed, a row up")
+        assert abs(rig.probe(root_row + ".shift") - (b[1] + 3 - a[1])) <= 2, "the place in hand is not under the pointer"
+        assert rig.probe(paths) == usual, "the order changed before it was let go"
+        rig.pointer.release()
+        want = [usual[0], usual[2], usual[3], "/"] + usual[4:]
+        rig.wait_probe(paths, want, 5)
+        rig.wait_for(lambda: [p["path"] for p in _saved(rig) or []] == want, 5, what="the order in files.json")
+        assert rig.probe(PLACES + ".carried") == ""
+        assert rig.probe(PANE + ".panes.map(p => p.path)") == [home, home], "a place carried was opened"
+        heard = [x for x in rig.probe(said) if x in ("play lift", "play drop")]
+        assert heard == ["play lift", "play drop"], rig.probe(said)
+
+        # let go where it came from: nothing changes, and nothing opens
+        rig.settle(0.3)
+        a = _place(rig, "/")
+        rig.pointer.move(*a)
+        rig.pointer.press()
+        rig.pointer.glide(a[0], a[1] - 2 * h, steps=12)
+        rig.wait_probe(PLACES + ".carryTo", 1, 3)
+        rig.pointer.glide(a[0], a[1] + 2, steps=12)
+        rig.pointer.release()
+        rig.settle(0.5)
+        assert rig.probe(paths) == want and rig.probe(PANE + ".panes.map(p => p.path)") == [home, home]
+        # a click is still a click
+        rig.click(*_place(rig, "/"))
+        rig.wait_probe(HERE + ".path", "/", 5)
+        # and kept over the window
+        _shut(rig)
+        _open(rig)
+        assert rig.probe(PLACES + ".places.filter(p => p.from === 'station').map(p => p.path)") == want
+        _shut(rig)
+
+        # the file picker: the same order, less the trash; Home carried down
+        # two of its rows goes past the trash too
+        asker = picker.Asker(rig)
+        asker.ask(caller="rig-station-order")
+        try:
+            there = "root.find(%s, 'objectName', 'pickerPlaces')" % picker.TOP
+            shown = [p for p in want if p != "trash:"]
+            assert rig.probe(there + ".stationRows") == shown
+
+            def at(path):
+                spot = rig.probe("(v => root.spot(v.itemAtIndex(v.places.findIndex(p => p.path === %s))))(%s)" % (json.dumps(path), there))
+                x, y = picker.rects(rig)[0][:2]
+                return round(x + spot[0]), round(y + spot[1])
+
+            rig.drag(at(home), at(shown[2]), steps=20)
+            rig.wait_probe(paths, [want[2], "trash:", "/", home] + want[4:], 5)
+        finally:
+            picker.press(rig, "pickerCancel")
+            picker.gone(rig)
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        rig.probe("Files.setStation(null)")
+        if rig.probe(PANE + " !== null"):
+            _shut(rig)
