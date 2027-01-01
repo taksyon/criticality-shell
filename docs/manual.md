@@ -3616,9 +3616,14 @@ The settings window has the same ones, under Panels, Drives and network.
 comes into has them, and its edge glows cyan, and so with the docked terminal.
 They stay where they are while a name, a path or a search is half typed, a
 menu, a sheet or a question is up, or a button is held; Tab still moves them
-on. A pane only crossed gives them back, so from the right pane, over the left
-one, to a place opens it in the right one: the pane that is lit is the one a
-place opens in. The preview and the deck go by the pane you last used or
+on. The column of places has them too while the pointer is in it, and its
+edge glows the same: Up and Down (`k` and `j` with the Vim keys) walk the
+places, Home and End go to the first and the last, Enter or Space opens the
+one they are on as a click does, and Right or Escape gives the keys back
+without opening any. A pane only crossed gives them back, so from the right
+pane, over the left one, to a place opens it in the right one: the pane that
+was lit before the places is the one a place opens in, and it has the keys
+again once the place is open. The preview and the deck go by the pane you last used or
 stayed in for most of a second; the docked terminal follows only one you use
 (a press, a key, a place opened). A press anywhere in a pane
 (its path bar, a column's head, the foot, the bare part) gives it the keys too,
@@ -9971,6 +9976,7 @@ other type a plate could be. Then run `tools/rig/run check_plates check_close_ke
 | `check_editor_definition.*` | F12, Ctrl+click and the menu's row go to where a stand-in server says the name is defined, Alt+Left back; several places give a list; a file outside the trusted folder opens and starts no server; the message says why there is nothing to go to |
 | `check_focus_edge.*` | the lit line round the part with the keys is never the window's last pixel (which Hyprland stretches as a window leaves fullscreen): one pixel in where the part reaches the window's edge, at each size, by where it is and by the pixels; nor is anything else lit, with the keys in the right pane of a split |
 | `check_editor_edges.check_tree_edge_goes_as_wide_as_the_text_lets_it` | in a narrow window the tree's edge drags past any share of it, to where the text has its least; narrower the tree gives way, wider it has the dragged width again; a width dragged in a wide window gives way by itself in a narrow one, and a drag there is that window's own |
+| `check_files_focus.check_the_places_take_the_keys_under_the_pointer` | the pointer coming into fuel handling's column of places lights its edge and no pane's; the arrows walk the places over their headings, Enter opens the one they are on in the pane the keys came from, which is lit again; Right gives them back; a menu up keeps them where they are |
 | `check_editor_focus.*` | the pointer going into the editor's tree, text (a pane of a split, another editor's tab) or vty gives it the keys and lights it; a name, a path, find, Vim's command line or a selection dragged out keeps them; one that rests takes nothing; on the bench Claude's box gives them up to a press only |
 | `check_markdown_tasks.*` | a press on a task's box ticks it in Document control, the notes and a reply: the file's own `[ ]` and no other, the page staying where it is |
 | `check_editor_tabs.*` | the editor's tabs are one width, and the next tab's × comes under a still pointer after every close, in the middle, at the end and scrolled; the window goes down to its least size with the tab shown in sight and the scrollbar on its right edge |

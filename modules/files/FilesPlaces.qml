@@ -16,7 +16,9 @@ import qs.modules.settings
 // and the folders last visited. A click takes the pane the keys are in
 // there; an unmounted volume is mounted first. In the picker the files last
 // opened for whoever asks are among them (PickerRecents.qml): a click goes to
-// one, a double click takes it.
+// one, a double click takes it. With the keys (the pointer in the file
+// manager's side column gives them), the arrows walk the places and Enter
+// opens the one they are on, as a click does.
 ListView {
     id: root
 
@@ -164,6 +166,64 @@ ListView {
         return out;
     }
 
+    // ---- the keys ------------------------------------------------------------
+    // They are here (and stay said so while the window is without them: the
+    // edge round the column goes by it).
+    readonly property bool hasKeys: focus
+    // the place the arrows are on: its row in `places`, -1 before any
+    property int cursor: -1
+    function takeKeys(): void {
+        if (cursor < 0 || cursor >= places.length || places[cursor].head !== undefined)
+            cursor = places.findIndex(p => p.head === undefined);
+        forceActiveFocus();
+    }
+    // the next place that way, over the heads (`far`: the last one that
+    // way); at an end it stays
+    function walk(by: int, far: bool): void {
+        let at = cursor;
+        for (let i = cursor + by; i >= 0 && i < places.length; i += by)
+            if (places[i].head === undefined) {
+                at = i;
+                if (!far)
+                    break;
+            }
+        cursor = at;
+        positionViewAtIndex(at, ListView.Contain);
+    }
+    function openPlace(place: var): void {
+        if (place.from === "opened")
+            win.goFile(place.path);
+        else
+            goPlace(place, win.here);
+    }
+    // (the list changed under it: a drive went, a folder was visited)
+    onPlacesChanged: if (cursor >= places.length || (cursor >= 0 && places[cursor].head !== undefined))
+        cursor = places.findIndex(p => p.head === undefined)
+    keyNavigationEnabled: false
+    Keys.onPressed: event => {
+        const k = event.key;
+        const vim = root.win.actions?.vim ?? false;
+        if (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) {
+            event.accepted = false;
+            return;
+        }
+        if (k === Qt.Key_Down || (vim && k === Qt.Key_J))
+            walk(1, false);
+        else if (k === Qt.Key_Up || (vim && k === Qt.Key_K))
+            walk(-1, false);
+        else if (k === Qt.Key_Home)
+            walk(-1, true);
+        else if (k === Qt.Key_End)
+            walk(1, true);
+        else if ((k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Space) && cursor >= 0 && cursor < places.length)
+            openPlace(places[cursor]);
+        else if (k === Qt.Key_Right || k === Qt.Key_Escape || (vim && k === Qt.Key_L))
+            // back to the directory they came from
+            win.here.focusView();
+        else
+            event.accepted = false;
+    }
+
     Coast {
         target: root
     }
@@ -183,6 +243,9 @@ ListView {
         id: place
 
         required property var modelData
+        required property int index
+        // the arrows are on it
+        readonly property bool isCursor: root.hasKeys && root.cursor === index
         readonly property bool isHead: modelData.head !== undefined
         readonly property bool isFile: modelData.from === "opened"
         readonly property bool isHere: !isHead && modelData.path !== "" && (isFile ? root.win.here.currentPath : root.win.here.path) === modelData.path
@@ -204,6 +267,14 @@ ListView {
             width: 2
             height: parent.height
             color: Colours.coolant
+        }
+        Rectangle {
+            objectName: place.isCursor ? "placeCursor" : ""
+            anchors.fill: parent
+            visible: place.isCursor
+            color: "transparent"
+            border.color: Colours.displayCoolant
+            border.width: 1
         }
         Txt {
             id: headName
@@ -301,10 +372,10 @@ ListView {
             onClicked: mouse => {
                 if (mouse.button === Qt.RightButton)
                     root.win.placeMenu(root.win.here, place.modelData, place, mouse.x, mouse.y, false);
-                else if (place.isFile)
-                    root.win.goFile(place.modelData.path);
-                else
-                    root.goPlace(place.modelData, root.win.here);
+                else {
+                    root.cursor = place.index;
+                    root.openPlace(place.modelData);
+                }
             }
             onDoubleClicked: mouse => {
                 if (place.isFile && mouse.button === Qt.LeftButton)

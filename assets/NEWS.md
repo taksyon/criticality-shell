@@ -24,6 +24,16 @@ remembers the newest it has shown by it); the heading's words are at most
 At least one line to try. Plain English, no code names where a plain word
 will do.
 
+## 2027-01-01 places-take-keys: The places light up and take the keys under the pointer
+
+In the file manager the column of places glows cyan while the pointer is in
+it, as the panes do, and the keys go there: the arrows walk the places and
+Enter opens one.
+
+- Open FUEL HANDLING and move the pointer over the places: their edge
+  glows and no pane's does. Press Down a few times, then Enter: that
+  place opens in the pane that was lit before.
+
 ## 2027-01-01 bluetooth-battery: A Bluetooth device's battery on its row
 
 The Bluetooth panel shows a connected device's charge at the right of its

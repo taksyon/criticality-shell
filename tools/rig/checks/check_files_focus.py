@@ -1,9 +1,9 @@
 # tools/rig/checks/check_files_focus.py
 """Which part of fuel handling has the keys: a press anywhere in a directory
 makes it the one they go to, and does what it does besides; and they go with
-the pointer, from pane to pane and to the docked terminal, but not while a
-name is being typed or a menu is up, and a pane only crossed on the way to
-the places gives them back."""
+the pointer, from pane to pane, to the docked terminal and to the places,
+but not while a name is being typed or a menu is up, and a pane only crossed
+on the way to the places gives them back."""
 
 import json
 import os
@@ -19,6 +19,10 @@ NAMES = ("ant.txt", "bee.txt", "cat.txt")
 def _folder(rig):
     d = os.path.join(rig.home, "Documents", "focus")
     os.makedirs(os.path.join(d, "sub"), exist_ok=True)
+    # (what a check before this one wrote there)
+    for n in os.listdir(d):
+        if n != "sub" and n not in NAMES:
+            os.remove(os.path.join(d, n))
     for n in NAMES:
         open(os.path.join(d, n), "w").close()
     return d
@@ -193,9 +197,10 @@ def check_a_pane_only_crossed_gives_them_back(rig):
         rig.move(*over)
         rig.move(over[0] - 5, over[1])
         rig.move(*place)
-        rig.wait_probe("[%s.activeSide, %s.panes[1].lit]" % (PANE, PANE), [1, True], 3)
+        rig.wait_probe(PANE + ".activeSide", 1, 3)
         rig.click(*place)
         rig.wait_probe(PANE + ".panes.map(p => p.path)", [d, "/"], 5)
+        rig.wait_probe("[%s.inPlaces, %s.panes[1].lit]" % (PANE, PANE), [False, True], 3)
         # but one it stayed in is the one from then on
         _point(rig, over)
         rig.wait_probe(PANE + ".workSide", 0, 3)
@@ -221,6 +226,78 @@ def check_a_pane_only_crossed_gives_them_back(rig):
         rig.wait_probe(PANE + ".inDock", True, 3)
         rig.type("lf > out", enter=True)
         rig.wait_for(lambda: os.path.exists(out) and open(out).read() == "half\n", 5, what="the line begun before the pointer went over the other pane")
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        _shut(rig)
+
+
+def check_the_places_take_the_keys_under_the_pointer(rig):
+    """The pointer coming into the column of places lights its edge and no
+    pane's; the arrows walk the places over their headings, Enter opens the
+    one they are on in the pane the keys came from, which is lit again; Right
+    gives them back with nothing opened; a menu up keeps them where they
+    are."""
+    mark = rig.mark()
+    d = _open(rig)
+    try:
+        places = PANE + ".placesView"
+        # (the edge is found only while it shows)
+        edge = "(root.find(%s, 'objectName', 'placesEdge')?.on ?? false)" % PANE
+        lit = "[%s.inPlaces, %s, %s.panes[0].lit, %s.panes[1].lit]" % (PANE, edge, PANE, PANE)
+        at = "%s.places[%s.cursor].path" % (places, places)
+        row = lambda path: _spot(rig, "(v => v.itemAtIndex(v.places.findIndex(p => p.path === %s)))(%s)" % (json.dumps(path), places))  # noqa: E731
+        station = rig.probe("Files.station.map(p => p.path)")
+        assert station[:2] == [rig.home, "/"], station
+
+        rig.click(*_in(rig, 1, 0.5, 0.7))
+        rig.wait_probe(PANE + ".workSide", 1, 3)
+        assert rig.probe(lit) == [False, False, False, True]
+        # over the left pane to the places: the right one is the one a place
+        # opens in, and the places have the keys
+        over = _in(rig, 0, 0.5, 0.7)
+        rig.move(*over)
+        rig.move(over[0] - 5, over[1])
+        _point(rig, row(station[2]))
+        rig.wait_probe(lit, [True, True, False, False], 3)
+        assert rig.probe(PANE + ".activeSide") == 1
+        # the arrows: from the first place down, and never onto a heading
+        assert rig.probe(at) == station[0], rig.probe(at)
+        assert rig.probe("root.find(%s, 'objectName', 'placeCursor') !== null" % places), "no mark on the place the arrows are on"
+        rig.key("Down")
+        rig.wait_probe(at, station[1], 3)
+        rig.key("Up")
+        rig.key("Up")
+        rig.wait_probe(at, station[0], 3)
+        rig.key("End")
+        rig.wait_probe("%s.cursor" % places, rig.probe("%s.places.length - 1" % places), 3)
+        assert rig.probe("%s.places[%s.cursor].head === undefined" % (places, places))
+        rig.key("Home")
+        rig.wait_probe(at, station[0], 3)
+        # (the panes heard none of that)
+        assert rig.probe(PANE + ".panes.map(p => [p.path, p.current])") == [[d, 0], [d, 0]]
+        rig.key("Down")
+        rig.wait_probe(at, "/", 3)
+        rig.key("Return")
+        rig.wait_probe(PANE + ".panes.map(p => p.path)", [d, "/"], 5)
+        rig.wait_probe(lit, [False, False, False, True], 3)
+
+        # Right: back to the pane, nothing opened
+        _point(rig, _in(rig, 1, 0.5, 0.7))
+        rig.wait_probe(PANE + ".panes[1].lit", True, 3)
+        _point(rig, row(station[2]))
+        rig.wait_probe(lit, [True, True, False, False], 3)
+        rig.key("Right")
+        rig.wait_probe(lit, [False, False, False, True], 3)
+        assert rig.probe(PANE + ".panes.map(p => p.path)") == [d, "/"]
+
+        # a menu in a pane keeps them
+        rig.click(*_in(rig, 1, 0.5, 0.7), button="right")
+        rig.wait_probe(PANE + ".menu.visible", True, 3)
+        _point(rig, row(station[2]))
+        rig.settle(0.5)
+        assert rig.probe("[%s.menu.visible, %s.inPlaces]" % (PANE, PANE)) == [True, False], "the pointer took the keys from a menu"
+        rig.probe(PANE + ".menu.dismiss()")
+        rig.wait_probe(PANE + ".menu.visible", False, 3)
         assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
     finally:
         _shut(rig)

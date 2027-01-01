@@ -74,6 +74,10 @@ Item {
     }
     // the keys are in the docked terminal (kept while the window is without)
     property bool inDock: false
+    // The keys are in the places (FilesPlaces): the pointer came into the
+    // side column. The arrows walk them and Enter opens one in the pane the
+    // keys came from, which has them again then.
+    readonly property bool inPlaces: placesList.hasKeys
     function keysIn(side: int): void {
         activeSide = side;
         inDock = false;
@@ -483,6 +487,8 @@ Item {
                 width: parent.width - 2
                 height: parent.height - 2 - (deck.visible ? deck.height : 0) - (preview.visible ? preview.height : 0)
                 win: root
+                onHasKeysChanged: if (hasKeys)
+                    root.inDock = false
             }
             // the sample deck, under the places: a sound or a video under
             // the cursor (the places give it room, keeping a few rows)
@@ -508,6 +514,16 @@ Item {
                 height: implicitHeight
                 visible: !root.slim && preview.wanted && parent.height >= height + (deck.visible ? deck.height : 0) + Tokens.t(120)
                 pane: root.work
+            }
+            // the pointer coming in gives the places the keys
+            HoverFocus {
+                when: !root.held
+                onEntered: placesList.takeKeys()
+            }
+            FocusEdge {
+                objectName: "placesEdge"
+                on: root.inPlaces
+                tone: Colours.displayCoolant
             }
         }
 
@@ -549,7 +565,7 @@ Item {
             actions: actions
             win: root
             active: root.activeSide === 0
-            lit: active && !root.inDock
+            lit: active && !root.inDock && !root.inPlaces
             onActivated: root.keysIn(0)
             onUsed: root.use(0)
             // (a place, a menu's row or a swipe took it there)
@@ -570,7 +586,7 @@ Item {
             actions: actions
             win: root
             active: root.activeSide === 1
-            lit: active && !root.inDock
+            lit: active && !root.inDock && !root.inPlaces
             onActivated: root.keysIn(1)
             onUsed: root.use(1)
             onPathChanged: if (active)
