@@ -6039,7 +6039,11 @@ running one says where it runs and what it found there; a right click
 starts a running one afresh. The window, floating, goes down to about a
 quarter of a screen: the tree gives way first, and the tab of the file
 shown stays in sight. Drag the tree's edge or the vty's
-top to size them. While you drag the tree's edge the text keeps the lines
+top to size them. The tree goes as wide as you drag it, in a narrow or
+tiled window too, wider than the text if you like: it stops only where the
+text would be left too narrow to read. The width you dragged is kept: in a
+window too narrow for it the tree gives way, and has it again once there is
+room. While you drag the tree's edge the text keeps the lines
 it is wrapped into, cut off at the far edge as the tree grows, and is
 wrapped to its new width once you let go (a file behind another tab when
 you go to it), so the edge stays with the pointer in a long file too.
@@ -9950,6 +9954,7 @@ other type a plate could be. Then run `tools/rig/run check_plates check_close_ke
 | `check_editor_colours.check_functions_are_coloured` | function names have their colour at definitions and calls in ten languages, and nothing else has it: keywords, comments, strings, indexes, Nix lists, the HTML round PHP |
 | `check_editor_definition.*` | F12, Ctrl+click and the menu's row go to where a stand-in server says the name is defined, Alt+Left back; several places give a list; a file outside the trusted folder opens and starts no server; the message says why there is nothing to go to |
 | `check_focus_edge.*` | the lit line round the part with the keys is never the window's last pixel (which Hyprland stretches as a window leaves fullscreen): one pixel in where the part reaches the window's edge, at each size, by where it is and by the pixels |
+| `check_editor_edges.check_tree_edge_goes_as_wide_as_the_text_lets_it` | in a narrow window the tree's edge drags past any share of it, to where the text has its least; narrower the tree gives way, wider it has the dragged width again |
 | `check_editor_focus.*` | the pointer going into the editor's tree, text (a pane of a split, another editor's tab) or vty gives it the keys and lights it; a name, a path, find, Vim's command line or a selection dragged out keeps them; one that rests takes nothing; on the bench Claude's box gives them up to a press only |
 | `check_markdown_tasks.*` | a press on a task's box ticks it in Document control, the notes and a reply: the file's own `[ ]` and no other, the page staying where it is |
 | `check_editor_tabs.*` | the editor's tabs are one width, and the next tab's × comes under a still pointer after every close, in the middle, at the end and scrolled; the window goes down to its least size with the tab shown in sight and the scrollbar on its right edge |

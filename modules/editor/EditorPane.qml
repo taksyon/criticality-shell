@@ -3029,11 +3029,19 @@ FocusScope {
     Item {
         id: body
 
-        // the tree's width: as dragged, but never more than 45% of the body,
-        // and on a narrow one (the bench on a small screen) it gives way so
-        // the text keeps t(520), down to t(150), what its tabs and the key
-        // to fold it take
-        readonly property real treeRoom: Math.max(Tokens.t(150), Math.min(pane.treeWidth, width * 0.45, width - Tokens.t(520)))
+        objectName: "editorBody"
+        // the least the text keeps beside the tree, however far its edge
+        // is dragged or the window narrowed
+        readonly property real textLeast: Tokens.t(280)
+        // the widest the tree can be here: all but that and the edge
+        // between them (no share of the body: in a narrow window, a tiled
+        // one, the tree may be the wider of the two)
+        readonly property real treeMost: Math.max(Tokens.t(150), width - Tokens.t(10) - textLeast)
+        // the tree's width: as dragged (pane.treeWidth, which is kept as it
+        // is, so the tree is that wide again once the window has the room),
+        // but on a narrow body it gives way so the text keeps its least,
+        // down to t(150), what its tabs and the key to fold it take
+        readonly property real treeRoom: Math.max(Tokens.t(150), Math.min(pane.treeWidth, treeMost))
         // the tree out and at rest: only then is the text beside it laid
         // out narrow. While it slides (and with it away) the text keeps
         // the whole width and is only moved along, its far edge cut off:
@@ -3233,7 +3241,7 @@ FocusScope {
                 }
                 onPositionChanged: mouse => {
                     if (pressed)
-                        pane.treeWidth = Math.max(Tokens.t(160), Math.min(body.width * 0.4, fromW + mapToItem(pane, mouse.x, mouse.y).x - fromX));
+                        pane.treeWidth = Math.max(Tokens.t(160), Math.min(body.treeMost, fromW + mapToItem(pane, mouse.x, mouse.y).x - fromX));
                 }
             }
         }

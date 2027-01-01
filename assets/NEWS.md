@@ -24,6 +24,16 @@ remembers the newest it has shown by it); the heading's words are at most
 At least one line to try. Plain English, no code names where a plain word
 will do.
 
+## 2027-01-01 editor-tree-wider: The editor's file tree drags as wide as you like
+
+The tree's edge no longer stops at two fifths of the window. It goes on
+until the text would be left too narrow to read, so in a tiled window the
+tree can be the wider side. The width you dragged comes back when a
+narrowed window grows again.
+
+- Tile the editor into half the screen and drag the tree's edge to the right, past the middle: it follows the pointer and stops only with a narrow column of text left.
+- Make the window wide again (fullscreen): the tree is as wide as you dragged it, not wider.
+
 ## 2027-01-01 focus-edge-no-flash: No flash of cyan as the editor leaves fullscreen
 
 The lit line round the part that has the keys no longer sits on the very

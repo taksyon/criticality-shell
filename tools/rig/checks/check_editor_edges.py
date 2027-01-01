@@ -5,7 +5,9 @@ step, while no open file's text is laid out again (CodeBuffer.laidWidth)
 until the edge is let go of, and then only the ones shown; a file behind
 another tab is laid out when it is shown. The width is kept in the session
 once, at the end. Counted, not timed: what made the drag slow is every
-open file wrapped again, twice a step on the way to a wider tree."""
+open file wrapped again, twice a step on the way to a wider tree. And how
+wide it goes: in a narrow window as far as leaves the text its least, past
+any share of the window, the width dragged kept for a wider window."""
 
 import os
 import time
@@ -108,4 +110,71 @@ def check_tree_edge_drag_holds_the_text(rig):
         assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
     finally:
         rig.write_config({})
+        rig.ipc("editor", "close")
+
+
+BODY = "root.find(%s, 'objectName', 'editorBody')" % PANE
+ROOM = "(b => [b.width, b.treeRoom, b.treeMost, b.textLeast, %s.treeWidth])(%s)" % (PANE, BODY)
+
+
+def _sized(rig, w, h):
+    """The editor's window at a size (or the least it has): its body's width."""
+    rig.swaymsg('[title="^Procedures"] floating enable, resize set %d %d' % (w, h))
+    last = []
+
+    def rests():
+        last.append(rig.probe(BODY + ".width"))
+        return len(last) > 1 and last[-1] == last[-2] and rig.probe("%s.parent.width" % TREE) == rig.probe(BODY + ".treeRoom")
+    rig.wait_for(rests, 10, what="the window at %dx%d" % (w, h))
+    rig.settle(0.3)
+    return last[-1]
+
+
+def check_tree_edge_goes_as_wide_as_the_text_lets_it(rig):
+    """In a narrow window (a tiled one) the tree's edge is dragged far
+    past the middle: the tree takes all but the text's least, and no share
+    of the window stops it. Narrower still the tree gives way; wider again
+    it has the width it was dragged to."""
+    mark = rig.mark()
+    proj = os.path.join(rig.home, "wide")
+    os.makedirs(proj, exist_ok=True)
+    with open(os.path.join(proj, "one.txt"), "w") as out:
+        out.write("a line\n" * 20)
+    try:
+        rig.ipc("editor", "open", proj)
+        rig.wait_probe(PANE + " !== null && Procedures.windowOpen", True, 10)
+        rig.ipc("editor", "open", os.path.join(proj, "one.txt"))
+        rig.wait_probe("%s.buffer?.doc.status ?? ''" % PANE, "ready", 10)
+        _sized(rig, 1000, 800)
+        width, room, most, least, _ = rig.probe(ROOM)
+        assert most > width * 0.5, "the window is not narrow enough to tell: the tree's most is %r of %r" % (most, width)
+        x, y = _edge(rig)
+        rig.move(x, y)
+        rig.pointer.press()
+        try:
+            rig.settle(0.1)
+            # (well past where the text has its least left)
+            for i in range(1, 9):
+                rig.pointer.glide(x + i * (width - room) / 8, y, steps=1)
+            rig.wait_probe("%s.parent.width" % TREE, most, 5)
+        finally:
+            rig.pointer.release()
+        width, room, most, least, kept = rig.probe(ROOM)
+        assert room == most == kept, "dragged as far as it goes the tree is %r wide, its most %r, kept %r" % (room, most, kept)
+        assert room > width * 0.45, "the tree stopped at %r of %r, a share of the window" % (room, width)
+        text = rig.probe("%s.buffer.width" % PANE)
+        assert text >= least - 1 and text <= least + 1, "the text beside it is %r wide, its least is %r" % (text, least)
+        # narrower: the tree gives way, and what was dragged is kept
+        _sized(rig, 820, 800)
+        narrow = rig.probe(ROOM)
+        assert narrow[0] < width, "the window did not narrow (%r, from %r)" % (narrow[0], width)
+        assert narrow[1] == narrow[2] < kept and narrow[4] == kept, "narrowed: the tree %r, its most %r, kept %r (was %r)" % (narrow[1], narrow[2], narrow[4], kept)
+        assert rig.probe("%s.buffer.width" % PANE) >= least - 1, "narrowed, the text has %r, less than its least" % rig.probe("%s.buffer.width" % PANE)
+        # wide: as it was dragged
+        _sized(rig, 1500, 800)
+        wide = rig.probe(ROOM)
+        assert wide[1] == kept and wide[2] > kept, "wide again the tree is %r, dragged to %r (its most %r)" % (wide[1], kept, wide[2])
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        rig.probe("(%s.treeWidth = Tokens.t(280), true)" % PANE)
         rig.ipc("editor", "close")
