@@ -410,8 +410,10 @@ Item {
                 const last = Files.ops.log[0];
                 if (last)
                     return last.words + (last.cancelled ? " · cancelled" : last.failures.length > 0 ? " · " + last.failures.length + " failed" : " · done");
-                return "IDLE";
+                return "";
             }
+            // a job done and nothing wrong with it: said, without the lamp
+            quiet: !busy && Files.clip.paths.length === 0 && !(Files.ops.log[0]?.failures.length > 0) && !Files.ops.log[0]?.cancelled
             keys: [
                 SetButton {
                     visible: header.busy

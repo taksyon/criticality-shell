@@ -2685,7 +2685,8 @@ FocusScope {
         height: implicitHeight
         keyName: "editorMenuKey"
         title: "PROCEDURES"
-        line: (Procedures.workspace !== "" ? Procedures.workspaceName + "  ·  " : "") + Procedures.tilde(Procedures.root) + (Procedures.unsaved > 0 ? "  ·  " + Procedures.unsaved + " UNSAVED" : "")
+        context: (Procedures.workspace !== "" ? Procedures.workspaceName + "  ·  " : "") + Procedures.tilde(Procedures.root)
+        line: Procedures.unsaved > 0 ? Procedures.unsaved + " UNSAVED" : ""
         lineTone: Procedures.unsaved > 0 ? Colours.peach : Colours.coolant
         tone: (pane.term ?? pane.buffer)?.dirty ? Colours.peach : Colours.coolant
 
