@@ -28,11 +28,12 @@ will do.
 
 The tree's edge no longer stops at two fifths of the window. It goes on
 until the text would be left too narrow to read, so in a tiled window the
-tree can be the wider side. The width you dragged comes back when a
-narrowed window grows again.
+tree can be the wider side. A narrow window keeps the width you drag there
+as its own, and the width from a wide window comes back when it grows.
 
 - Tile the editor into half the screen and drag the tree's edge to the right, past the middle: it follows the pointer and stops only with a narrow column of text left.
 - Make the window wide again (fullscreen): the tree is as wide as you dragged it, not wider.
+- Fullscreen, drag the tree wide; tile the window: the tree gives way and the text stays wide. Drag the tree narrower there, then go fullscreen and back: each size has its own width again.
 
 ## 2027-01-01 focus-edge-no-flash: No flash of cyan as the editor leaves fullscreen
 
@@ -42,6 +43,7 @@ window for a moment, which was the flash; now it stretches the dark glass.
 
 - Put the editor in a window of its own fullscreen with the pointer in the text, then back to tiled, a few times: no bright cyan fills the space beside the text on the way.
 - The text's lit edge is still there on all four sides, the right one a hair in from the window's edge.
+- Split the text in two side by side (Ctrl+\), the pointer in the right one, and do the same: no cyan stripe at the top either (the bar on that pane and the tabs end a hair short of the edge too).
 
 ## 2027-01-01 bar-per-screen: A bar on its own edge, at its own size, on one screen
 

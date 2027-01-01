@@ -118,6 +118,11 @@ FocusScope {
     // project folder's files) or "git" (GitPanel, its repository)
     property string side: "tree"
     property real treeWidth: Tokens.t(280)
+    // the width it was dragged to in a window too narrow to give it
+    // treeWidth, or dragged past what such a window gives it by itself
+    // (body.treeSoft): that window's own, and treeWidth is left for a
+    // wider one. 0: none, the tree gives way there by itself
+    property real treeWidthNarrow: 0
     // the tree's edge is being dragged: the text keeps the width it is laid
     // out at till it is let go of (CodeBuffer.laidWidth)
     readonly property bool edging: splitter.pressed
@@ -274,6 +279,7 @@ FocusScope {
             Sounds.move(treeShown ? Sounds.pick("tree-out", "tray-out") : Sounds.pick("tree-in", "tray-in"), 0.6);
     }
     onTreeWidthChanged: keep()
+    onTreeWidthNarrowChanged: keep()
     // (nothing is kept on the way, all of it once the edge is let go of)
     onEdgingChanged: {
         if (edging)
@@ -2479,6 +2485,7 @@ FocusScope {
             tree: pane.treeShown,
             vty: dock.open,
             treeWidth: pane.treeWidth,
+            treeWidthNarrow: pane.treeWidthNarrow,
             vtyHeight: dock.dockHeight,
             expanded: Object.keys(tree.expanded),
             hinted: pane.hinted
@@ -2543,6 +2550,8 @@ FocusScope {
             treeShown = s.tree ?? Config.editor.tree;
             if (s.treeWidth > 0)
                 treeWidth = s.treeWidth;
+            if (s.treeWidthNarrow > 0)
+                treeWidthNarrow = s.treeWidthNarrow;
             if (s.vtyHeight > 0)
                 dock.dockHeight = s.vtyHeight;
             if (Array.isArray(s.expanded)) {
@@ -3033,15 +3042,25 @@ FocusScope {
         // the least the text keeps beside the tree, however far its edge
         // is dragged or the window narrowed
         readonly property real textLeast: Tokens.t(280)
-        // the widest the tree can be here: all but that and the edge
+        // the widest the tree can be dragged here: all but that and the edge
         // between them (no share of the body: in a narrow window, a tiled
         // one, the tree may be the wider of the two)
         readonly property real treeMost: Math.max(Tokens.t(150), width - Tokens.t(10) - textLeast)
-        // the tree's width: as dragged (pane.treeWidth, which is kept as it
-        // is, so the tree is that wide again once the window has the room),
-        // but on a narrow body it gives way so the text keeps its least,
-        // down to t(150), what its tabs and the key to fold it take
-        readonly property real treeRoom: Math.max(Tokens.t(150), Math.min(pane.treeWidth, treeMost))
+        // the widest it is by itself, with nothing dragged at this size:
+        // never more than 45% of the body, and on a narrow one (a tiled
+        // window, the bench on a small screen) it gives way so the text
+        // keeps t(520)
+        readonly property real treeSoft: Math.min(width * 0.45, width - Tokens.t(520))
+        // this body has a width of its own (pane.treeWidthNarrow): it is
+        // too narrow for the one dragged in a wider window, or was dragged
+        // past what it gives by itself
+        readonly property bool treeOwn: pane.treeWidthNarrow > 0 && (pane.treeWidth > treeSoft || pane.treeWidthNarrow > treeSoft)
+        // the tree's width: as dragged here, up to treeMost; else as
+        // dragged where there was room (pane.treeWidth, which is kept, so
+        // the tree is that wide again once the window has the room), up to
+        // treeSoft. Never under t(150), what its tabs and the key to fold
+        // it take
+        readonly property real treeRoom: Math.max(Tokens.t(150), treeOwn ? Math.min(pane.treeWidthNarrow, treeMost) : Math.min(pane.treeWidth, treeSoft))
         // the tree out and at rest: only then is the text beside it laid
         // out narrow. While it slides (and with it away) the text keeps
         // the whole width and is only moved along, its far edge cut off:
@@ -3227,6 +3246,8 @@ FocusScope {
 
                 property real fromX
                 property real fromW
+                // pane.treeWidth as the drag began
+                property real kept
 
                 anchors.fill: parent
                 enabled: pane.treeShown
@@ -3238,10 +3259,23 @@ FocusScope {
                     // scale while it is zoomed)
                     fromX = mapToItem(pane, mouse.x, mouse.y).x;
                     fromW = treeColumn.width;
+                    kept = pane.treeWidth;
                 }
                 onPositionChanged: mouse => {
-                    if (pressed)
-                        pane.treeWidth = Math.max(Tokens.t(160), Math.min(body.treeMost, fromW + mapToItem(pane, mouse.x, mouse.y).x - fromX));
+                    if (!pressed)
+                        return;
+                    const w = Math.max(Tokens.t(160), Math.min(body.treeMost, fromW + mapToItem(pane, mouse.x, mouse.y).x - fromX));
+                    if (kept > body.treeSoft || w > body.treeSoft) {
+                        // a width for a body as narrow as this one. One
+                        // dragged where there was more room is not lost by
+                        // it; a lesser one goes up with it
+                        pane.treeWidthNarrow = w;
+                        pane.treeWidth = Math.max(kept, w);
+                    } else {
+                        pane.treeWidth = w;
+                        if (pane.treeWidthNarrow > body.treeSoft)
+                            pane.treeWidthNarrow = 0;
+                    }
                 }
             }
         }
@@ -3252,6 +3286,11 @@ FocusScope {
             x: split.x + split.width
             width: body.narrow ? parent.width - x : parent.width
             height: parent.height
+            // in a window of its own this reaches the window's right edge:
+            // what is lit here (the tab shown, the key to the page, the bar
+            // on a pane of the split) ends a pixel short of it, as
+            // FocusEdge's line does and for its reason
+            readonly property real inEdge: pane.edge === 0 ? 1 : 0
 
             // the left column folded away stands here: its key out again
             SideCell {
@@ -3267,7 +3306,7 @@ FocusScope {
                 id: tabs
 
                 x: sideKey.visible ? sideKey.width + Tokens.t(6) : 0
-                width: parent.width - x - (pageKey.visible ? pageKey.width + Tokens.t(6) : 0)
+                width: parent.width - x - (pageKey.visible ? pageKey.width + Tokens.t(6) : 0) - main.inEdge
                 height: implicitHeight
                 buffers: pane.tabList
                 current: pane.tabShown
@@ -3281,7 +3320,7 @@ FocusScope {
 
                 objectName: "editorRender"
                 visible: pane.canRender
-                x: parent.width - width
+                x: parent.width - width - main.inEdge
                 glyph: pane.drawable || pane.term ? "image" : "menu_book"
                 lit: pane.rendering
                 tip: lit ? "The text again (Ctrl+Shift+V)" : pane.drawable ? "Drawn, as it is saved (Ctrl+Shift+V)" : "Laid out to be read (Ctrl+Shift+V)"
@@ -3331,7 +3370,8 @@ FocusScope {
                     visible: pane.splitShown
                     x: pane.buffer?.x ?? 0
                     y: pane.buffer?.y ?? 0
-                    width: pane.splitDir === "beside" ? pane.buffer?.width ?? 0 : Tokens.t(3)
+                    // (the pane at the right: not onto the window's last pixel)
+                    width: pane.splitDir === "beside" ? (pane.buffer?.width ?? 0) - (x + (pane.buffer?.width ?? 0) >= page.width ? main.inEdge : 0) : Tokens.t(3)
                     height: pane.splitDir === "beside" ? Tokens.t(3) : pane.buffer?.height ?? 0
                     color: Colours.alpha(Colours.coolant, pane.keysIn === "text" ? 1 : 0.4)
                 }

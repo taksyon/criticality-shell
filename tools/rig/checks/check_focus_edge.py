@@ -7,7 +7,10 @@ made of. Hyprland, animating a window out of fullscreen, draws the last
 column again across the room the window has not yet shrunk out of: a line
 there was a flash of cyan as wide as that room. At each size of the window,
 by where the line is and by the pixels; a part inside the window keeps its
-line on its own edge."""
+line on its own edge. With the text split in two panes beside each other and
+the keys in the right one, nothing else lit is there either: no pixel of the
+window's last column is the light's colour (the bar on the pane with the
+keys ends short of it, and so do the tabs)."""
 
 import os
 
@@ -60,6 +63,70 @@ def _looks(rig, what):
     last, line = strip.pixel(3, 0), strip.pixel(2, 0)
     assert not _near(last, tone), "the window's last pixel is the light's colour %s: %r (the light is %r)" % (what, last, tone)
     assert _near(line, tone), "no line one pixel in from the window's edge %s: %r (the light is %r)" % (what, line, tone)
+
+
+def _last_column(rig):
+    """Every pixel of the window's last column, and of the third from it."""
+    r = _rect(rig)
+    w, h = rig.probe("[%s.windowWidth, %s.windowHeight]" % (TEXT, TEXT))
+    # (sway's rect has its border round the window)
+    end, top = r[0] + (r[2] - w) / 2 + w, r[1] + (r[3] - h) / 2
+    strip = rig.image((int(end) - 3, int(top) + 1, 3, int(h) - 2))
+    return [strip.pixel(2, y) for y in range(strip.height)], [strip.pixel(0, y) for y in range(strip.height)]
+
+
+def check_nothing_lit_is_the_windows_last_pixel_in_a_split(rig):
+    mark = rig.mark()
+    proj = os.path.join(rig.home, "edge-split")
+    os.makedirs(proj, exist_ok=True)
+    files = [os.path.join(proj, n) for n in ("a.txt", "b.txt")]
+    for f in files:
+        with open(f, "w") as out:
+            out.write("a line\n" * 5)
+    try:
+        rig.ipc("editor", "open", proj)
+        rig.wait_probe(PANE + " !== null && Procedures.windowOpen", True, 10)
+        for f in files:
+            rig.ipc("editor", "open", f)
+            rig.wait_probe(BUF + "?.path ?? ''", f, 10)
+        rig.swaymsg('[title="^Procedures"] floating enable, resize set 1300 800, move position 40 40')
+        r = _rect(rig)
+        x, y = rig.probe("(b => { const p = b.mapToItem(null, b.width * 0.75, b.height / 2); return [p.x, p.y]; })(%s)" % BUF)
+        # (sway gives the window the keys at a click)
+        rig.click(round(r[0] + x), round(r[1] + y))
+        rig.settle(0.3)
+        rig.click(round(r[0] + x), round(r[1] + y))
+        rig.wait_probe(PANE + ".keysIn", "text", 5)
+        rig.key_until("ctrl+backslash", lambda: rig.probe(PANE + ".splitShown"), 3, what="the split")
+        rig.wait_probe("%s.splitDir === 'beside' && %s.x > %s.twin.x" % (PANE, BUF, PANE), True, 5)
+        # the pointer into the left pane and back into the right one: that
+        # one has the keys, and is lit
+        right = rig.probe("%s.path" % BUF)
+        for at in (0.25, 0.75):
+            x, y = rig.probe("(g => { const p = g.mapToItem(null, g.width * %s, g.height / 2); return [p.x, p.y]; })(%s.parent)" % (at, BUF))
+            rig.move(round(r[0] + x) - 5, round(r[1] + y))
+            rig.move(round(r[0] + x), round(r[1] + y))
+            rig.settle(0.3)
+        rig.wait_probe("[%s.keysIn, %s.path, %s.x > %s.twin.x]" % (PANE, BUF, BUF, PANE), ["text", right, True], 5)
+        rig.wait_probe("(e => !!e && e.on)(%s)" % TEXT, True, 5)
+        got = rig.wait_for(lambda: (lambda g: g if g["on"] and g["ins"][2] > 0 else None)(rig.probe(WHERE % TEXT)), 5, what="the right pane lit, its line in from the window's edge")
+        assert got["right"] >= got["window"] - 0.5, "the right pane does not reach the window's edge, so this tells nothing: %r" % got
+        tabs = rig.probe("(s => s.mapToItem(null, s.width, 0).x)(root.find(%s, 'objectName', 'tabRow').parent.parent)" % PANE)
+        assert tabs <= got["window"] - 1 + 0.01, "the tabs reach the window's last pixel: %r of %r" % (tabs, got["window"])
+        rig.settle(0.5)
+        tones = [colour_of(rig.probe("String(Colours.%s)" % n)) for n in ("coolant", "displayCoolant")]
+        last, third = _last_column(rig)
+        lit = [(y, p) for y, p in enumerate(last) if any(_near(p, t) for t in tones)]
+        assert not lit, "%d pixels of the window's last column are the light's colour, the first at row %d: %r" % (len(lit), lit[0][0], lit[0][1])
+        # (and the look is at the right place: the bar and the line are
+        # there, two pixels in)
+        bar = round(rig.probe("(b => b.mapToItem(null, 0, 1).y)(%s)" % BUF))
+        assert any(_near(p, tones[0]) for p in third[max(0, bar - 3):bar + 3]), "no bar on the right pane two pixels in from the window's edge: %r" % third[max(0, bar - 3):bar + 3]
+        rig.shot("focus-edge-split")
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        rig.ipc("editor", "close")
+        rig.wait_probe("Procedures.windowOpen", False)
 
 
 def check_the_line_is_never_the_windows_last_pixel(rig):
