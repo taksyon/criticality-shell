@@ -382,7 +382,7 @@ Item {
                                         Txt {
                                             width: parent.width
                                             elide: Text.ElideRight
-                                            text: win.stateName(dev.modelData) + "  ·  " + dev.modelData.address + (dev.modelData.batteryAvailable ? "  ·  BATTERY " + Math.round(dev.modelData.battery * 100) + "%" : "")
+                                            text: win.stateName(dev.modelData) + "  ·  " + dev.modelData.address + (Radios.battery(dev.modelData) >= 0 ? "  ·  BATTERY " + Radios.battery(dev.modelData) + "%" : "")
                                             label: true
                                             color: dev.modelData.connected ? Colours.blue : Colours.engraving
                                             font.pixelSize: Tokens.font.tiny - 1

@@ -24,6 +24,16 @@ remembers the newest it has shown by it); the heading's words are at most
 At least one line to try. Plain English, no code names where a plain word
 will do.
 
+## 2027-01-01 bluetooth-battery: A Bluetooth device's battery on its row
+
+The Bluetooth panel shows a connected device's charge at the right of its
+row, with a battery mark: amber at 20% and under, red at 10% and under. A
+device BlueZ has no level for is looked up in UPower too.
+
+- Connect headphones or a mouse that reports its battery and open the
+  Bluetooth panel: its row ends in the charge, and a device that reports
+  none ends bare.
+
 ## 2027-01-01 pick-order-in-view: The pick mode's ORDER leaves the shift log on the new card
 
 ORDER on the pick mode's card opens the shift log scrolled to the new

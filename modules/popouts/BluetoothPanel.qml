@@ -10,7 +10,9 @@ import qs.services
 import qs.components
 
 // BLUETOOTH: adapter power, a scan switch, and devices (connected first,
-// then paired, then the rest). Click a device to connect or disconnect.
+// then paired, then the rest). Click a device to connect or disconnect; a
+// connected one that reports its battery has the charge on its row
+// (BluetoothRow.qml).
 // Where Blueman is installed, its tools follow: what its tray applet's menu
 // offers, so the applet's own icon can be left out of the tray
 // (bar.tray.hidden).
@@ -86,17 +88,12 @@ Panel {
 
             model: root.adapter?.enabled ? root.devices.slice(0, 8) : []
 
-            ListRow {
+            BluetoothRow {
                 required property BluetoothDevice modelData
 
                 Layout.fillWidth: true
-                icon: modelData.icon.includes("headset") || modelData.icon.includes("audio") ? "headphones" : modelData.icon.includes("phone") ? "smartphone" : modelData.icon.includes("input") ? "keyboard" : "bluetooth"
-                text: modelData.name || modelData.address
-                detail: modelData.connected ? "CONNECTED" : modelData.pairing ? "PAIRING" : modelData.paired ? "PAIRED" : "AVAILABLE"
-                trailing: modelData.batteryAvailable ? Math.round(modelData.battery * 100) + "%" : ""
-                active: modelData.connected
+                device: modelData
                 busy: modelData.state === BluetoothDeviceState.Connecting || modelData.state === BluetoothDeviceState.Disconnecting
-                accent: Colours.blue
                 onClicked: {
                     if (modelData.connected)
                         modelData.disconnect();

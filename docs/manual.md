@@ -1358,7 +1358,14 @@ shows the same MWe figure, and hides where nothing can be read), or call
 
 The Bluetooth lamp's panel has the adapter's power switch, a scan switch
 and the devices: connected first, then paired, then the rest; click one to
-connect or disconnect it. Switching the adapter on lifts an rfkill soft
+connect or disconnect it. A connected device that reports its battery
+has the charge at the right of its row, in percent beside a battery mark:
+amber at 20% and under, red at 10% and under. The level is BlueZ's where
+it has one (a headset's gets there through PipeWire, which needs BlueZ's
+`Experimental` setting on), else UPower's for the same address (a pad or
+a keyboard whose battery only the kernel reads); it follows the device as
+it changes, and a device that reports none has nothing there. The settings
+window's device line carries the same number. Switching the adapter on lifts an rfkill soft
 block first (`rfkill unblock bluetooth`), which BlueZ alone won't.
 
 Where [Blueman](https://github.com/blueman-project/blueman) is installed,

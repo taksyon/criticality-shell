@@ -138,7 +138,8 @@ flicker of bad signal before they lock on.
 - **Network and VPN**: Wi-Fi by signal, every saved network to change or
   forget, in range or not, and a lamp that flashes red when the VPN drops.
   ([manual](docs/manual.md#network-settings))
-- **Bluetooth**: scan and connect. ([manual](docs/manual.md#bluetooth))
+- **Bluetooth**: scan and connect; a connected device's battery on its
+  row. ([manual](docs/manual.md#bluetooth))
 - **Power supply**: charge, health, USB-C wattage, profiles, a charge
   limit, and switches for always-on USB, turbo and an auto power saver.
   ([manual](docs/manual.md#power-supply))

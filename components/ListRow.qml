@@ -13,6 +13,8 @@ Item {
     property string text
     property string detail
     property string trailing
+    // a small glyph before the trailing word, in its colour (a battery)
+    property string trailingIcon
     property bool active
     property bool busy
     property color accent: Colours.coolant
@@ -71,6 +73,14 @@ Item {
                 font.pixelSize: Tokens.font.tiny
                 color: root.active ? root.accent : Colours.engraving
             }
+        }
+        Icon {
+            visible: root.trailingIcon.length > 0 && !root.busy
+            Layout.rightMargin: -Tokens.s(6)
+            text: root.trailingIcon
+            size: 14
+            fill: 1
+            color: root.trailingColour
         }
         Txt {
             visible: text.length > 0
