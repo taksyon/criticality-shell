@@ -8982,7 +8982,11 @@ all of it on the clipboard as plain text, ORDER hangs a work order with
 that text as its description and opens the shift log on the new card with
 its title open, to be finished (the mode ends there; CANCEL on that card
 takes the whole order back, with nothing left in the archive, and Ctrl+Z
-hangs it again), LEAVE ends the mode.
+hangs it again), LEAVE ends the mode. The log's page is scrolled to that
+card wherever it hangs, far down a narrow window's single column too, and
+stays on it while the window is still taking its place: one that ORDER
+itself opened and that is tiled a moment later ends on the card, not at
+the top of its page.
 What COPY gives:
 
 ```text

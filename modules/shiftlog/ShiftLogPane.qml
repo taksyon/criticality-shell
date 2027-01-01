@@ -339,6 +339,63 @@ Item {
     function beginFresh(o: var): void {
         beginOrder(o);
         fresh = o.id;
+        settling = true;
+        settled.restart();
+        Qt.callLater(win.keepFresh);
+    }
+    // That card kept in view while the page under it is still being laid
+    // out: it grows as it opens to be written on, a window made for it
+    // takes its size a step after it is up (tiled, narrower: the cards are
+    // cut into rows again, and the new one is far down a page that stands
+    // up), and the tab it is on may have just come up. Each of those moves
+    // it after it was first put in view. Only for a moment (and while the
+    // window is still being resized): after that the page is the hand's.
+    property bool settling: false
+    function keepFresh(): void {
+        if (!settling || fresh === "" || changing !== fresh || !ordersUp || rackTab !== "tags")
+            return;
+        const row = rows.rowOf(fresh);
+        if (row < 0)
+            return;
+        if (!page.itemAtIndex(row))
+            page.positionViewAtIndex(row, ListView.Contain);
+        const it = page.itemAtIndex(row);
+        if (!it)
+            return;
+        const top = it.y + it.lead - Tokens.t(8);
+        const foot = it.y + it.height + Tokens.t(8);
+        // (higher than the window: from its top, where its title is)
+        if (top < page.contentY || foot - top > page.height)
+            toTop(row);
+        else if (foot > page.contentY + page.height)
+            page.contentY = Math.max(page.originY, Math.min(foot - page.height, page.originY + page.contentHeight - page.height));
+    }
+    Timer {
+        id: settled
+
+        interval: 1500
+        onTriggered: {
+            if (pageHold.held)
+                restart();
+            else
+                win.settling = false;
+        }
+    }
+    Connections {
+        target: win.settling ? page : null
+
+        function onContentHeightChanged(): void {
+            Qt.callLater(win.keepFresh);
+        }
+        function onHeightChanged(): void {
+            Qt.callLater(win.keepFresh);
+        }
+        function onWidthChanged(): void {
+            Qt.callLater(win.keepFresh);
+        }
+        function onCountChanged(): void {
+            Qt.callLater(win.keepFresh);
+        }
     }
     function beginOrder(o: var): void {
         fresh = "";
@@ -353,6 +410,7 @@ Item {
     function endOrder(save: bool): void {
         const id = changing;
         changing = "";
+        settling = false;
         const unmeant = !save && id !== "" && id === fresh;
         fresh = "";
         if (unmeant && ShiftLog.dropOrder(id)) {

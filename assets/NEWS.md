@@ -24,6 +24,15 @@ remembers the newest it has shown by it); the heading's words are at most
 At least one line to try. Plain English, no code names where a plain word
 will do.
 
+## 2027-01-01 pick-order-in-view: The pick mode's ORDER leaves the shift log on the new card
+
+ORDER on the pick mode's card opens the shift log scrolled to the new
+order's card, the one open to be written on, in a narrow tiled window
+too. Before, such a window stayed at the top of its page and the card had
+to be scrolled to.
+
+- With several work orders hung and the shift log shut, and another window on the workspace so that the log will be tiled narrow, hold something in the pick mode and press ORDER: the log opens on the new card, its title ready to type in.
+
 ## 2027-01-01 editor-tree-wider: The editor's file tree drags as wide as you like
 
 The tree's edge no longer stops at two fifths of the window. It goes on
