@@ -24,6 +24,15 @@ remembers the newest it has shown by it); the heading's words are at most
 At least one line to try. Plain English, no code names where a plain word
 will do.
 
+## 2027-01-01 focus-edge-no-flash: No flash of cyan as the editor leaves fullscreen
+
+The lit line round the part that has the keys no longer sits on the very
+last pixel of a window. Hyprland stretched that pixel across the shrinking
+window for a moment, which was the flash; now it stretches the dark glass.
+
+- Put the editor in a window of its own fullscreen with the pointer in the text, then back to tiled, a few times: no bright cyan fills the space beside the text on the way.
+- The text's lit edge is still there on all four sides, the right one a hair in from the window's edge.
+
 ## 2027-01-01 bar-per-screen: A bar on its own edge, at its own size, on one screen
 
 A screen can have its bar on another edge and at another size than the
