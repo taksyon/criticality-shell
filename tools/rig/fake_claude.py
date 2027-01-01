@@ -267,8 +267,16 @@ def workflow(text, eof):
     return True
 
 
+# what --prompt-suggestions brings after a reply (none for a message with
+# "mum" in it, as the CLI has none after a conversation's first turn)
+SUGGESTS = "--prompt-suggestions" in sys.argv
+MUM = False
+
+
 def result(error=False):
     out({"type": "result", "subtype": "error_during_execution" if error else "success", "is_error": error, "result": "failed" if error else "ok"})
+    if SUGGESTS and not error and not MUM:
+        out({"type": "prompt_suggestion", "suggestion": "run the checks again"})
 
 
 def side_question(message, args, eof):
@@ -368,6 +376,7 @@ def main():
         asked = args[args.index("--model") + 1]
         MODEL = asked if asked.startswith("claude-") else "claude-%s-5-5" % asked
     words = text.split()
+    globals()["MUM"] = "mum" in words
     if "sess" in words[:-1]:
         name = words[words.index("sess") + 1]
         SESSION = name if len(name) == 36 and name.count("-") == 4 else "s-" + name

@@ -926,6 +926,7 @@ QtObject {
                             fields: [
                                 sw("assistant.enabled", "Assistant", "Claude on a plate out of the right frame, through the Claude Code CLI and the account it is signed in to; or Codex, or an open model of your own. CLAUDE only talks; the CLAUDE CODE tabs (up to five) read files and run commands, and ask first."),
                                 ck("assistant.handle", "Handle", "The lit slot in the right frame that brings it out. It glows while a reply is coming and flashes when leave is asked."),
+                                ck("assistant.suggestions", "Suggestions", "What Claude Code thinks you may say next, dim in the empty box to type in after a reply: Tab puts it there. On Claude's own tabs; each is a small request more of your plan."),
                                 sp("assistant.width", "Width", "How wide the plate's contents are, before scaling. Never more than half the screen. The conversation's margins come out of it. Dragging the plate's edge sets a width of its own, which a change here lets go.", 320, 1200, 20, "px"),
                                 sp("assistant.margin", "Margin", "The room left either side of the conversation, before scaling, so it reads as a column of text.", 0, 160, 4, "px"),
                                 sp("assistant.measure", "Text column", "The widest the conversation's text goes, before scaling: it keeps to the middle of a wider plate or window. 0: as wide as there is room.", 0, 2000, 20, "px"),

@@ -24,6 +24,15 @@ remembers the newest it has shown by it); the heading's words are at most
 At least one line to try. Plain English, no code names where a plain word
 will do.
 
+## 2026-12-31 assistant-suggests: Claude's suggested next message, Tab to take it
+
+After a reply, the assistant's empty box shows dimly what Claude Code
+thinks you may say next, as its own terminal does. Tab puts it in the box.
+
+- Have two exchanges with Claude on a tab, then look at the empty box:
+  a dim suggestion stands in it, marked TAB. Press Tab: it is in the box,
+  to send or change. Settings, Assistant, Suggestions turns it off.
+
 ## 2026-12-31 long-file-colours: A long file gets its colours in seconds
 
 A long file in the editor took a minute or more to get its syntax colours,

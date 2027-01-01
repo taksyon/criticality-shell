@@ -1610,6 +1610,11 @@ Singleton {
                 // the gauges, that opens and closes it. It glows while a reply
                 // is coming and flashes red while leave is asked.
                 property bool handle: true
+                // What Claude Code thinks you may say next, dim in the empty
+                // box to type in after a reply: Tab puts it there to send or
+                // change. Claude's own tabs only; each is a small request
+                // more of your plan. `false`: none asked for.
+                property bool suggestions: true
                 // How wide the plate's contents are, in px before the shell's
                 // own scaling. Never more than half the screen. The
                 // conversation's margins (`margin`) come out of it. The

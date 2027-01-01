@@ -307,6 +307,7 @@
     "assistant": {
         "enabled": true,
         "handle": true,
+        "suggestions": true,
         "width": 520,
         "margin": 24,
         "measure": 760,

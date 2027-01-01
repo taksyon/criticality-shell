@@ -2045,6 +2045,25 @@ Singleton {
         // stdin kept open after the reply, for the background's sake (or
         // for messages sent on that the CLI has yet to take up)
         property bool held: false
+        // What Claude Code thinks you may say next (assistant.suggestions):
+        // the CLI sends it a moment after a turn's result, from a
+        // conversation's second turn on, so stdin is kept open that moment
+        // longer (`hoping`, a few seconds at most: hope). The box to type
+        // in shows it while it is empty, and Tab puts it there. Gone with
+        // the next message, turn or conversation; not kept over a restart.
+        property string suggestion: ""
+        property bool hoping: false
+        readonly property bool suggests: Config.assistant.suggestions && engine === "claude"
+        function hoped(): void {
+            hope.stop();
+            if (!hoping)
+                return;
+            hoping = false;
+            if (!busy && !held) {
+                ask = null;
+                shutInput();
+            }
+        }
         // sent while the CLI was up (a turn under way, or agents at work
         // after it), and not taken up yet: [{id, shown, said, line}]. The
         // CLI takes one up between two tool calls of the turn, or in a turn
@@ -3529,6 +3548,8 @@ Singleton {
                     })]);
             if (!tools)
                 args = args.concat(["--tools", "", "--strict-mcp-config", "--setting-sources", "", "--disable-slash-commands", "--system-prompt", chatPrompt()]);
+            if (suggests)
+                args = args.concat(["--prompt-suggestions"]);
             return args;
         }
         function codexArgs(): var {
@@ -4044,6 +4065,9 @@ Singleton {
         }
 
         function deliver(e: var): void {
+            hope.stop();
+            hoping = false;
+            suggestion = "";
             if (!proc.running && !proc.attaching && !proc.due) {
                 launch([e]);
             } else if (!input) {
@@ -4110,6 +4134,9 @@ Singleton {
         // at work may be waiting for leave)
         function begin(word: string, own = false): void {
             settle.stop();
+            hope.stop();
+            hoping = false;
+            suggestion = "";
             busy = true;
             stopped = false;
             if (!own) {
@@ -4224,6 +4251,12 @@ Singleton {
             case "rate_limit_event":
                 if (engine === "claude")
                     root.counted(m.rate_limit_info, runModel);
+                break;
+            case "prompt_suggestion":
+                // (one for a turn the next has overtaken is stale)
+                if (!busy && !stopped)
+                    suggestion = String(m.suggestion ?? "").trim();
+                hoped();
                 break;
             case "result":
                 endLive();
@@ -4474,7 +4507,11 @@ Singleton {
                     end();
             }
             held = proc.running && (stopped ? replaying && queue.length > 0 : background.length > 0 || queue.length > 0);
-            if (!held) {
+            if (!held && suggests && proc.running && !stopped && !failed && !replaying) {
+                // (the CLI has a suggestion to send yet: hoped() shuts it)
+                hoping = true;
+                hope.restart();
+            } else if (!held) {
                 ask = null;
                 shutInput();
             } else if (background.length === 0) {
@@ -4507,6 +4544,9 @@ Singleton {
 
         function clear(): void {
             aside.clear();
+            hope.stop();
+            hoping = false;
+            suggestion = "";
             stopped = true;
             kill.stop();
             end();
@@ -4678,6 +4718,13 @@ Singleton {
             interval: 5000
             onTriggered: if (!ch.busy && ch.held)
                 ch.release()
+        }
+
+        // how long the CLI is kept for its suggestion after a reply: it
+        // comes within a second when it comes
+        readonly property Timer hope: Timer {
+            interval: 4000
+            onTriggered: ch.hoped()
         }
 
         readonly property Timer kill: Timer {

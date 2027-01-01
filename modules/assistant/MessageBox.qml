@@ -159,6 +159,11 @@ Display {
                     Assistant.dictate();
                 } else if (ctrl && event.key === Qt.Key_N) {
                     messageBox.pane.startAfresh();
+                } else if (!ctrl && event.key === Qt.Key_Tab && messageBox.suggestion !== "") {
+                    // what Claude Code thinks comes next, into the box
+                    entry.text = messageBox.suggestion;
+                    entry.cursorPosition = entry.length;
+                    Sounds.play("tick");
                 } else if (ctrl && (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab)) {
                     messageBox.pane.stepTab(event.key === Qt.Key_Backtab || (event.modifiers & Qt.ShiftModifier) ? -1 : 1);
                 } else if (event.key === Qt.Key_PageUp || event.key === Qt.Key_PageDown) {
@@ -171,9 +176,38 @@ Display {
         }
     }
 
+    // What Claude Code thinks you may say next, while the box is empty: in
+    // the box's own face and dim, Tab puts it in. (Not while leave is
+    // asked: Enter on the empty box answers that.)
+    readonly property string suggestion: entry.text === "" && entry.preeditText === "" && messageBox.pane.talk.ask === null ? messageBox.pane.talk.suggestion : ""
+    Txt {
+        objectName: "suggestion"
+        y: messageBox.headRoom
+        width: entryView.width
+        visible: messageBox.suggestion !== ""
+        text: messageBox.suggestion
+        wrapMode: Text.Wrap
+        maximumLineCount: 2
+        elide: Text.ElideRight
+        color: Colours.displayLabel
+        opacity: 0.55
+        font.family: messageBox.pane.messageFace
+        font.pixelSize: messageBox.pane.messagePx
+    }
+    Txt {
+        objectName: "suggestionKey"
+        anchors.right: parent.right
+        anchors.bottom: entryView.bottom
+        visible: messageBox.suggestion !== ""
+        text: "TAB"
+        label: true
+        color: Colours.displayLabel
+        opacity: 0.6
+        font.pixelSize: Tokens.font.tiny
+    }
     Txt {
         y: messageBox.headRoom
-        visible: entry.text === "" && entry.preeditText === ""
+        visible: entry.text === "" && entry.preeditText === "" && messageBox.suggestion === ""
         text: "ASK " + messageBox.pane.talk.title
         label: true
         color: Colours.displayLabel

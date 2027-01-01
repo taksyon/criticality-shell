@@ -4878,7 +4878,12 @@ be written (no room, no permission) loses nothing: what was put away
 meanwhile is kept in `assistant.json` too, and taken from there at the
 next start, until the file is written.
 
-Type and press Enter; Shift+Enter starts a new line. What is typed is each
+Type and press Enter; Shift+Enter starts a new line. After a reply, what
+Claude Code thinks you may say next stands dim in the empty box
+(`assistant.suggestions`; from a conversation's second reply on, on
+Claude's own tabs): Tab puts it in the box, to send or change, and typing
+anything else leaves it. It is a small request more of your plan for each
+reply. What is typed is each
 tab's own: go to another tab and it waits where you left it, and sent into
 its window or back onto the plate, the assistant takes every tab's along.
 The reply is written
@@ -4939,6 +4944,7 @@ included.
 |---|---|
 | Enter | Send (or, while leave is asked and nothing is typed, ALLOW) |
 | Shift+Enter | A new line |
+| Tab | With the box empty and a suggestion in it, puts the suggestion in the box |
 | Escape | KEEP WORKING while ARE YOU SURE? is asked; put a list away; REFUSE while leave is asked; else clear what is typed, then put the plate away (the window stays) |
 | Ctrl+C | Stop the reply (with nothing selected); with agents at work it asks first, and a second Ctrl+C is the yes |
 | Ctrl+N | Start a new conversation on this tab (this one is kept in the history) |
