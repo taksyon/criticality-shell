@@ -12,8 +12,7 @@ import qs.components
 // rebuild or a restart is pending, in a readout that keeps its height
 // whatever a check finds, so nothing on the panel moves under the pointer; the inputs run oldest first, amber past
 // half of alarms.flakeDays and red past it. REBUILD and UPDATE INPUTS
-// slide a terminal out of the panel's far side (wide enough for a line of
-// a rebuild, `columns` of them, or as wide as the screen leaves it; longer
+// slide a terminal out of the panel's far side (`columns` letters wide, or as wide as the screen leaves it; longer
 // lines wrap) and run updates.rebuild or updates.update in it:
 // type the sudo password there. The terminal is the popout drawer's
 // (Popouts' `run`), lent to the panel while it is out: the panel goes as
@@ -52,9 +51,11 @@ Item {
 
     // How wide the terminal is: a line of a rebuild as nix writes them (a
     // store path being built or fetched, with the words round it) is about
-    // this many letters, so most are read whole and few wrap. Narrower
-    // where the screen has no room for it, never less than the least.
-    readonly property int columns: 110
+    // some 110 letters; the terminal is 80 wide, as terminals are, so the
+    // longer ones wrap and the plate does not lie across the screen.
+    // Narrower where the screen has no room for it, never less than the
+    // least.
+    readonly property int columns: 80
     readonly property real least: Tokens.s(320)
     readonly property real termWidth: {
         const wanted = Math.ceil(columns * cell.advanceWidth) + Tokens.s(16) + fold.pad * 2;

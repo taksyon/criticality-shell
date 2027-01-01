@@ -4009,9 +4009,8 @@ running system is behind its flake. Hover it for the panel:
   from and how long ago they were updated: amber past half of
   `alarms.flakeDays`, red past it (as FUEL BURNUP HI on the annunciator).
 - **REBUILD** and **UPDATE INPUTS** slide a terminal out of the panel's
-  far side, 110 letters wide, so that a line of a rebuild (a store path
-  being built or fetched) is read whole, or as wide as the screen leaves
-  room for beside the panel where that is less (longer lines wrap), and run
+  far side, 80 letters wide, or as wide as the screen leaves room for
+  beside the panel where that is less (longer lines wrap), and run
   `updates.rebuild` (`sudo nixos-rebuild switch --flake {flake}`) or
   `updates.update` (`nix flake update --flake {flake}`) in it: type the
   sudo password there. The panel takes the keyboard while it runs, and goes

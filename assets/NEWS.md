@@ -24,6 +24,14 @@ remembers the newest it has shown by it); the heading's words are at most
 At least one line to try. Plain English, no code names where a plain word
 will do.
 
+## 2026-12-31 update-terminal-narrower: The updates terminal is narrower
+
+The terminal that slides out of the UPDATES popout for a rebuild is 80
+letters wide, not 110, so it no longer lies across most of the screen.
+
+- Press REBUILD on the UPDATES popout: the terminal that slides out is
+  about three quarters as wide as it was, and long lines wrap.
+
 ## 2026-12-31 assistant-suggests: Claude's suggested next message, Tab to take it
 
 After a reply, the assistant's empty box shows dimly what Claude Code
