@@ -5,10 +5,12 @@
 #include <QColor>
 #include <QCursor>
 #include <QDirIterator>
+#include <QFile>
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QJSValue>
 #include <QKeyEvent>
+#include <QMetaProperty>
 #include <QMouseEvent>
 #include <QQmlContext>
 #include <QQmlEngine>
@@ -409,6 +411,117 @@ QString ItemNamer::typeFile(const QString &type) const
     return m_types.value(type);
 }
 
+namespace {
+
+// The text of the object written at a line of a file: from that line to
+// the brace that closes the first one opened there. Braces in strings and
+// comments are not counted.
+QString blockAt(const QString &text, int line)
+{
+    int at = 0;
+    for (int n = 1; n < line; ++n) {
+        at = text.indexOf(QLatin1Char('\n'), at);
+        if (at < 0)
+            return {};
+        ++at;
+    }
+    int depth = 0;
+    for (int i = at; i < text.size(); ++i) {
+        const QChar c = text.at(i);
+        const QChar next = i + 1 < text.size() ? text.at(i + 1) : QChar();
+        if (c == QLatin1Char('/') && next == QLatin1Char('/')) {
+            i = text.indexOf(QLatin1Char('\n'), i);
+            if (i < 0)
+                break;
+        } else if (c == QLatin1Char('/') && next == QLatin1Char('*')) {
+            i = text.indexOf(QLatin1String("*/"), i + 2);
+            if (i < 0)
+                break;
+            ++i;
+        } else if (c == QLatin1Char('"') || c == QLatin1Char('\'') || c == QLatin1Char('`')) {
+            for (++i; i < text.size() && text.at(i) != c; ++i) {
+                if (text.at(i) == QLatin1Char('\\'))
+                    ++i;
+            }
+        } else if (c == QLatin1Char('{')) {
+            ++depth;
+        } else if (c == QLatin1Char('}')) {
+            if (--depth <= 0)
+                return text.mid(at, i + 1 - at);
+        }
+    }
+    return depth > 0 ? text.mid(at) : QString();
+}
+
+// the sounds a stretch of QML names, in the order it names them
+void soundsNamed(const QString &text, QStringList &out)
+{
+    static const QRegularExpression named(QStringLiteral(
+        R"re((?:\bSounds\.(\w+)\(\s*"([\w-]+)"(?:\s*,\s*"([\w-]+)")?|\b(sound\w*)\s*:\s*"([\w-]+)"))re"));
+    static const QStringList quiet = {QStringLiteral("stop"), QStringLiteral("hush"), QStringLiteral("silence"), QStringLiteral("letGo")};
+    auto found = named.globalMatch(text);
+    while (found.hasNext()) {
+        const auto m = found.next();
+        QString said;
+        if (!m.captured(2).isEmpty()) {
+            const QString how = m.captured(1);
+            if (quiet.contains(how))
+                continue;
+            said = m.captured(2);
+            if (how == QLatin1String("pick")) {
+                if (!m.captured(3).isEmpty())
+                    said += QStringLiteral(" or ") + m.captured(3);
+            } else if (how != QLatin1String("play")) {
+                said += QStringLiteral(" (") + how + QLatin1Char(')');
+            }
+        } else {
+            said = m.captured(5);
+            if (m.captured(4) != QLatin1String("sound"))
+                said += QStringLiteral(" (") + m.captured(4) + QLatin1Char(')');
+        }
+        if (!out.contains(said))
+            out.append(said);
+    }
+}
+
+} // namespace
+
+QStringList ItemNamer::sounds(QObject *object) const
+{
+    QStringList out;
+    if (!object || m_root.isEmpty())
+        return out;
+    // what its own `sound…` properties hold now
+    const QMetaObject *meta = object->metaObject();
+    for (int i = 0; i < meta->propertyCount(); ++i) {
+        const QMetaProperty p = meta->property(i);
+        const QString name = QString::fromLatin1(p.name());
+        if (!name.startsWith(QLatin1String("sound")) || p.typeId() != QMetaType::QString)
+            continue;
+        const QString held = p.read(object).toString();
+        static const QRegularExpression plain(QStringLiteral("^[\\w-]+$"));
+        if (held.isEmpty() || !plain.match(held).hasMatch())
+            continue;
+        const QString said = name == QLatin1String("sound") ? held : held + QStringLiteral(" (") + name + QLatin1Char(')');
+        if (!out.contains(said))
+            out.append(said);
+    }
+    const auto read = [this](const QString &file) {
+        QFile f(m_root + QLatin1Char('/') + file);
+        return !file.isEmpty() && f.open(QIODevice::ReadOnly) ? QString::fromUtf8(f.readAll()) : QString();
+    };
+    // the lines it is written in
+    const QQmlContext *context = QQmlEngine::contextForObject(object);
+    const int line = lineOf(object);
+    if (context && line > 0)
+        soundsNamed(blockAt(read(relative(context->baseUrl())), line), out);
+    // and its type's file, for a type of the shell's own
+    const NamedType type = typeOf(object);
+    if (type.composite)
+        soundsNamed(read(typeFile(type.name)), out);
+    return out;
+}
+
 QVariantMap ItemNamer::describe(QObject *object) const
 {
     QVariantMap out;
@@ -427,6 +540,7 @@ QVariantMap ItemNamer::describe(QObject *object) const
     if (text.size() > 80)
         text = text.left(79) + QChar(0x2026);
     out.insert(QStringLiteral("text"), text);
+    out.insert(QStringLiteral("sounds"), sounds(object));
     if (auto *item = qobject_cast<QQuickItem *>(object)) {
         const QRectF place = placeOf(item);
         out.insert(QStringLiteral("x"), qRound(place.x()));

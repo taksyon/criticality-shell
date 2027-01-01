@@ -9,6 +9,7 @@
 #include <QPointer>
 #include <QRectF>
 #include <QString>
+#include <QStringList>
 #include <QTimer>
 #include <QVariantList>
 #include <QVariantMap>
@@ -87,6 +88,14 @@ public:
     // width, height in its window, fills (that window covers its screen,
     // so those are the screen's coordinates too) and screen (its name)
     Q_INVOKABLE QVariantMap describe(QObject *object) const;
+    // The sounds an object is written to make, by their names in
+    // assets/sounds: what its own `sound…` properties hold now, what the
+    // lines it is written in name (Sounds.play("tick"), soundOut:
+    // "panel-out"), and for a type of the shell's own what that type's
+    // file names. Read from the files under `tree`, so a sound a handler
+    // somewhere else plays for it is not among them. One that is not
+    // plainly played says how in brackets: "servo (move)".
+    Q_INVOKABLE QStringList sounds(QObject *object) const;
     // the items it lies in that have a name of their own (a type of the
     // shell's, an id or an objectName), from the nearest out
     Q_INVOKABLE QList<QQuickItem *> within(QQuickItem *item) const;

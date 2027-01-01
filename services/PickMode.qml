@@ -174,6 +174,23 @@ Singleton {
         return true;
     }
 
+    // The sounds a thing is written to make (ItemNamer.sounds): its own,
+    // or with none of its own those of the nearest thing it lies in that
+    // has any, `of` then saying which (a key's legend makes none; the key
+    // does). { names, of }
+    function sounds(f: var, outer: var): var {
+        if ((f?.sounds ?? []).length > 0)
+            return {
+                names: f.sounds,
+                of: ""
+            };
+        const near = (outer ?? []).find(o => (o?.sounds ?? []).length > 0);
+        return {
+            names: near?.sounds ?? [],
+            of: near ? near.type + (near.id ? " id " + near.id : "") : ""
+        };
+    }
+
     // a thing's line: `Key id reset (modules/x/X.qml:42)`
     function line(f: var): string {
         if (!f)
@@ -196,6 +213,9 @@ Singleton {
             out.push("objectName: " + f.objectName);
         if (f.text)
             out.push("says: \"" + f.text + "\"");
+        const heard = sounds(f, outer);
+        if (heard.names.length > 0)
+            out.push("sounds: " + heard.names.join(", ") + (heard.of ? " (of " + heard.of + ")" : ""));
         out.push(`size: ${f.width} x ${f.height} at ${f.x}, ${f.y}` + (win ? " in " + win : ""));
         return out.join("\n");
     }

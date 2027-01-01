@@ -219,6 +219,50 @@ def check_card_steps_out_and_copies(rig):
     assert not rig.log_errors(since=mark)
 
 
+def check_card_says_the_sounds(rig):
+    """The sounds a thing is written to make are on the card and in its
+    text: a key's are its type's (key-down, key-up), a chip's the one its
+    `sound` holds, a row's the ones its own lines name; a thing that makes
+    none has those of the nearest thing it lies in that does, said to be
+    of it; each is a sound the shell has."""
+    mark = rig.mark()
+    at = _plate(rig)
+    _on(rig)
+    try:
+        heard = rig.probe("PickMode.eye.sounds(%s)" % LOCK)
+        assert "key-down" in heard and "key-up" in heard, "the lock key's sounds: %r" % (heard,)
+        card = "root.find(PickMode.panes[0].contentItem, 'objectName', 'pickCard')"
+        _over(rig, at, "Key id lockKey")
+        rig.click(round(at[0]), round(at[1]))
+        rig.wait_probe("PickMode.held !== null", True)
+        rig.wait_probe("(%s)?.width > 0" % card, True)
+        # up to the key itself, whatever of it the press held
+        rig.wait_for(lambda: rig.probe("PickMode.facts.type === 'Key' || (PickMode.stepOut(0), false)"), 5, what="the key held")
+        said = rig.probe("PickMode.sounds(PickMode.facts, PickMode.chain.map(c => c.facts))")
+        assert said == {"names": heard, "of": ""}, said
+        shown = rig.probe("(function(f) { return [f.visible, f.value]; })(root.find(%s, 'objectName', 'pickSounds'))" % card)
+        assert shown == [True, ", ".join(heard)], shown
+        assert "\nsounds: " + ", ".join(heard) + "\n" in rig.ipc("pick", "held"), rig.ipc("pick", "held")
+        # a chip of the card's own: what its `sound` holds, first
+        chip = rig.probe("PickMode.eye.sounds(root.find(%s, 'objectName', 'pickCopy'))" % card)
+        assert chip[:1] == ["tick"], chip
+        # the key's legend makes none: the key's, said to be the key's
+        inner = rig.probe("(function(k) { const f = PickMode.eye.describe(k); const out = PickMode.eye.within(k).map(i => PickMode.eye.describe(i)); return [f.sounds, PickMode.sounds(f, out)]; })(PickMode.inner[0] ?? null)")
+        if inner and inner[0] == []:
+            assert inner[1]["names"] and inner[1]["of"] != "", inner
+        # every name is a sound there is
+        names = sorted({n.split(" ")[0] for n in heard + chip})
+        known = rig.probe("Sounds.names")
+        missing = [n for n in names if n not in known]
+        assert not missing, "named on the card, but no such sound: %r" % (missing,)
+    finally:
+        _off(rig)
+        rig.move(*REST)
+        rig.ipc("checklist", "close")
+        rig.wait_plate("checklist", False)
+    assert not rig.log_errors(since=mark)
+
+
 def check_keys_when_the_keyboard_is_taken(rig):
     """tools.pickKeys: the picker's window takes the keyboard while the
     mode is on, and the card is worked by its keys. Up steps out and Down

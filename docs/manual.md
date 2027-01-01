@@ -8950,6 +8950,7 @@ What the card says:
 | Its type | For a type of the shell's own, the file that type is: `components/Key.qml` |
 | Name | Its `objectName`, if it has one (the checks find things by these) |
 | Says | Its words, if it has any |
+| Sounds | The sounds it is written to make, by their names in `assets/sounds`: what its own lines name (`Sounds.play("tick")`, `soundOut: "panel-out"`), what its `sound…` properties hold, and for a type of the shell's own what that type's file names. One that is not plainly played says how in brackets (`servo (move)`), and `a or b` is the second where the first is not there. A thing that makes none (a key's legend) has those of the nearest thing it lies in that does, said to be `of` it. Read from the files: a sound that a handler written somewhere else plays for it is not listed |
 | Size | Its width and height, and where it is in its window |
 | Inside | The named things it lies in, the nearest first, out to its window: a press on a line steps out to that thing, and the outline goes with it |
 
@@ -8967,6 +8968,7 @@ type: Txt (components/Txt.qml)
 id: legend
 objectName: keyLegend
 says: "CLEAR TICKED"
+sounds: key-down, key-up (of Key id clearKey)
 size: 106 x 13 at 1664, 948 in ContentWindow
 ```
 

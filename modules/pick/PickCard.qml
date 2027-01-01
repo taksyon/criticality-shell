@@ -43,6 +43,8 @@ Item {
 
         property string name
         property string value
+        // a long one runs on to more lines, not cut in its middle
+        property bool wrap: false
 
         visible: value !== ""
         spacing: Tokens.s(8)
@@ -56,7 +58,10 @@ Item {
             width: root.wide - root.named - fact.spacing
             text: fact.value
             font.pixelSize: Tokens.font.small
-            elide: Text.ElideMiddle
+            elide: fact.wrap ? Text.ElideRight : Text.ElideMiddle
+            wrapMode: fact.wrap ? Text.Wrap : Text.NoWrap
+            maximumLineCount: fact.wrap ? 4 : 1
+            verticalAlignment: Text.AlignTop
         }
     }
 
@@ -146,6 +151,16 @@ Item {
         Fact {
             name: "Says"
             value: root.facts?.text ?? ""
+        }
+        Fact {
+            id: heard
+
+            readonly property var said: PickMode.sounds(root.facts, PickMode.chain.map(c => c.facts))
+
+            objectName: "pickSounds"
+            name: "Sounds"
+            wrap: true
+            value: said.names.join(", ") + (said.names.length > 0 && said.of ? "  (of " + said.of + ")" : "")
         }
         Fact {
             name: "Size"

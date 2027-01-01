@@ -24,6 +24,15 @@ remembers the newest it has shown by it); the heading's words are at most
 At least one line to try. Plain English, no code names where a plain word
 will do.
 
+## 2027-01-01 pick-sounds: The pick mode's card names a thing's sounds
+
+The card has a SOUNDS line: the sounds the thing held is written to
+make, by the names of their files, and it is in the text COPY and ORDER
+give. A thing with none of its own shows those of the thing it is part of.
+
+- Turn the pick mode on (Super+F12) and press on a key of a plate: SOUNDS
+  reads key-down, key-up.
+
 ## 2027-01-01 slim-headers: The editor's and file manager's header is one slim row
 
 The menu key, the window's name in small letters and the folder it is
