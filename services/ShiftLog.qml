@@ -928,6 +928,36 @@ Singleton {
         dropAll(gone);
         return true;
     }
+    // An order hung a moment ago and not wanted after all (CANCEL on the
+    // card the pick mode opened): out of the log as a scrapped one is, but
+    // with no page in the archive, which is for orders that were meant.
+    // Ctrl+Z brings it back all the same.
+    function dropOrder(id: string): bool {
+        if (!changeable())
+            return false;
+        const place = orders.findIndex(o => o.id === id);
+        if (place < 0)
+            return true;
+        const gone = orders[place];
+        const at = Math.max(Date.now(), (gone.changed || 0) + 1);
+        orders = orders.filter(o => o.id !== id);
+        scrapped = [...scrapped.filter(g => g.id !== id),
+            {
+                id: id,
+                at: at
+            }
+        ];
+        save();
+        steps.record({
+            kind: "order",
+            id: id,
+            was: gone,
+            now: null,
+            place: place
+        });
+        dropAll(gone);
+        return true;
+    }
     // A scrapped order in the log again, as it was (Ctrl+Z): newer than its
     // scrap, so that a sync which has carried that brings the order back on
     // the other machines too. (Its words stay in the archive's file, whose

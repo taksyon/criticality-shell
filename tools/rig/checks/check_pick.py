@@ -305,6 +305,19 @@ def check_row_of_a_window_and_the_order(rig):
         rig.wait_probe("PickMode.eye === null && PickMode.panes.length === 0", True)
         rig.wait_probe("ShiftLog.pane.changing", made["id"])
         assert rig.probe("Array.from(PickMode.underSpot?.top?.children ?? []).length") == 0
+        # CANCEL on that card takes the order back: none hangs, none is in
+        # the archive, and a card opened later by hand only loses its edits
+        assert rig.probe("ShiftLog.pane.fresh") == made["id"]
+        rig.probe("ShiftLog.pane.endOrder(false)")
+        rig.wait_probe("ShiftLog.orders.length", before)
+        rig.settle(0.5)
+        gone = rig.read_state("shiftlog-archive.json") or {}
+        assert made["id"] not in str(gone), "the unhung order has a page in the archive"
+        kept = rig.probe("ShiftLog.orders[0]")
+        rig.probe("ShiftLog.pane.beginOrder(ShiftLog.orders[0])")
+        rig.probe("ShiftLog.pane.endOrder(false)")
+        rig.settle(0.3)
+        assert rig.probe("ShiftLog.orders[0].id") == kept["id"], "CANCEL on a card opened by hand took the order"
     finally:
         _off(rig)
         rig.probe("ShiftLog.pane?.endOrder(false)")

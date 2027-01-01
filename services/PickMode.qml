@@ -246,7 +246,7 @@ Singleton {
         const o = ShiftLog.orders.find(x => x.id === toFinish);
         toFinish = "";
         if (o)
-            ShiftLog.pane.beginOrder(o);
+            ShiftLog.pane.beginFresh(o);
     }
     Connections {
         target: root.toFinish !== "" ? ShiftLog : null

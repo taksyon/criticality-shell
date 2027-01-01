@@ -332,7 +332,16 @@ Item {
         };
     }
 
+    // the order whose card was opened as it was hung (the pick mode's
+    // ORDER): CANCEL there takes the whole order back, not only what was
+    // typed
+    property string fresh: ""
+    function beginFresh(o: var): void {
+        beginOrder(o);
+        fresh = o.id;
+    }
     function beginOrder(o: var): void {
+        fresh = "";
         draftFrom = fieldsOf(o);
         draftTitle = o.title;
         draftText = o.description ?? "";
@@ -344,6 +353,12 @@ Item {
     function endOrder(save: bool): void {
         const id = changing;
         changing = "";
+        const unmeant = !save && id !== "" && id === fresh;
+        fresh = "";
+        if (unmeant && ShiftLog.dropOrder(id)) {
+            Sounds.play("key-up");
+            Toasts.show("Shift log", "Work order not hung", "close", "ok", 2500);
+        }
         const next = {
             title: draftTitle,
             description: draftText,
@@ -2379,12 +2394,16 @@ Item {
             color: card.lit ? Colours.surface1 : Colours.base
             borderColor: card.lit ? Colours.bright : card.job.open ? card.tone : Colours.edge
         }
-        // the band and the eyelet the tag hangs from
-        Rectangle {
+        // the band and the eyelet the tag hangs from (cut at the corner as
+        // the tag is: a plain rectangle showed past the cut)
+        CutBox {
+            objectName: "cardBand"
             x: 1
             y: 1
             width: Tokens.t(30)
             height: parent.height - 2
+            tl: face.tl - 1
+            borderWidth: 0
             color: Colours.alpha(card.tone, card.job.open ? 0.85 : 0.3)
 
             Rectangle {

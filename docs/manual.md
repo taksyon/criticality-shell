@@ -8939,7 +8939,9 @@ What the card says:
 The card's keys: OUT steps out to the nearest thing it lies in, COPY puts
 all of it on the clipboard as plain text, ORDER hangs a work order with
 that text as its description and opens the shift log on the new card with
-its title open, to be finished (the mode ends there), LEAVE ends the mode.
+its title open, to be finished (the mode ends there; CANCEL on that card
+takes the whole order back, with nothing left in the archive, and Ctrl+Z
+hangs it again), LEAVE ends the mode.
 What COPY gives:
 
 ```text

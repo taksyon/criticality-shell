@@ -1257,7 +1257,7 @@ def check_one_source_makes_the_rest():
 
 # what tools/check-ipc.py reads and writes, copied for a check to change
 # (and every .qml file under IPC_SOURCES)
-IPC_ONE_SOURCE = ("tools/check-ipc.py", "docs/crit-shell.txt")
+IPC_ONE_SOURCE = ("tools/check-ipc.py", "docs/crit-shell.txt", "assets/ipc.json")
 IPC_SOURCES = ("shell.qml", "services", "modules", "components", "config")
 
 

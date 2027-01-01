@@ -24,6 +24,22 @@ remembers the newest it has shown by it); the heading's words are at most
 At least one line to try. Plain English, no code names where a plain word
 will do.
 
+## 2026-12-31 order-unhung: CANCEL takes back an order hung from the pick mode
+
+A work order hung with the pick mode's ORDER key opens its card to be
+finished. CANCEL there now takes the whole order back, with nothing left in
+the archive; before, the unfinished tag stayed.
+
+- In the pick mode, press ORDER on something, then CANCEL on the card: no
+  tag is left, and the archive has no page for it.
+
+## 2026-12-31 tag-corner: A tag's colour band keeps to the cut corner
+
+The coloured band down a work order's tag showed past the tag's cut corner
+at the top left. It is cut there too now.
+
+- Look at the top left corner of a tag in the shift log's WORK ORDERS.
+
 ## 2026-12-31 scroll-accel: Fast fingers scroll a list further
 
 Two fingers going fast on the touchpad now move a list in the shell
