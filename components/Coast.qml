@@ -14,7 +14,10 @@ import qs.services
 // factor Hyprland scaled the scroll by, divided back out, and scroll.speed
 // (services/Scroll.qml). When they lift it coasts on, as fast as they were
 // going and slowing to a stop, like a flicked list (scroll.coast); fingers
-// back on the pad catch it.
+// back on the pad catch it. Fast fingers move it further than they travel,
+// and more with each flick that follows another the same way
+// (scroll.accel, Scroll.boost), so a long list is crossed in a few flicks
+// and still read line by line with slow ones.
 //
 // A finger scroll comes as ScrollBegin, the moves (ScrollUpdate), then
 // ScrollEnd. Each one is decided at its first move: of the views under the
@@ -46,8 +49,15 @@ MouseArea {
     // this gesture: undecided, ours, or passed on; and the view it moves
     property int owns: 0 // 0 undecided, 1 ours, -1 not ours, 2 held at an end
     property Flickable active: null
-    // recent movement: {t, x, y} in px of content
+    // recent movement: {t, x, y} in px of content as it was moved, and
+    // {rx, ry} as the fingers went, before Scroll.boost
     property var samples: []
+    // flicks in a row the same way before this one; when the last lifted
+    // (0: it was no flick) and which way it went (1 down, 2 right, minus
+    // for the other way)
+    property int streak: 0
+    property real liftAt: 0
+    property int liftWay: 0
     // px/s of content while coasting; 0 at rest
     property real vx: 0
     property real vy: 0
@@ -183,14 +193,22 @@ MouseArea {
             owns = 0;
             // fingers lifted: carry on at the speed of the last tenth of a
             // second
-            if (Config.scroll.coast) {
-                const recent = samples.filter(s => now - s.t <= 100);
-                if (recent.length >= 2) {
-                    const span = Math.max(0.03, (now - recent[0].t) / 1000);
-                    const sx = recent.reduce((a, s) => a + s.x, 0) / span;
-                    const sy = recent.reduce((a, s) => a + s.y, 0) / span;
-                    vx = Math.abs(sx) < 60 ? 0 : Math.max(-5000, Math.min(5000, sx));
-                    vy = Math.abs(sy) < 60 ? 0 : Math.max(-5000, Math.min(5000, sy));
+            // (a flick with or without the coast: the next one counts it)
+            liftAt = 0;
+            const recent = samples.filter(s => now - s.t <= 100);
+            if (recent.length >= 2) {
+                const span = Math.max(0.03, (now - recent[0].t) / 1000);
+                const sx = recent.reduce((a, s) => a + s.x, 0) / span;
+                const sy = recent.reduce((a, s) => a + s.y, 0) / span;
+                // (a boosted stroke may coast as much faster)
+                const most = 5000 * Scroll.boost(Infinity, streak);
+                const fx = Math.abs(sx) < 60 ? 0 : Math.max(-most, Math.min(most, sx));
+                const fy = Math.abs(sy) < 60 ? 0 : Math.max(-most, Math.min(most, sy));
+                if (fx !== 0 || fy !== 0)
+                    liftAt = now;
+                if (Config.scroll.coast) {
+                    vx = fx;
+                    vy = fy;
                 }
             }
             samples = [];
@@ -206,13 +224,19 @@ MouseArea {
         }
         // (angleDelta is twelve to the pixel, and keeps the fraction that
         // pixelDelta rounds away)
-        const dx = -(w.angleDelta.x !== 0 ? w.angleDelta.x / 12 : w.pixelDelta.x) * gain;
-        const dy = -(w.angleDelta.y !== 0 ? w.angleDelta.y / 12 : w.pixelDelta.y) * gain;
-        if (dx === 0 && dy === 0)
+        const rx = -(w.angleDelta.x !== 0 ? w.angleDelta.x / 12 : w.pixelDelta.x) * gain;
+        const ry = -(w.angleDelta.y !== 0 ? w.angleDelta.y / 12 : w.pixelDelta.y) * gain;
+        if (rx === 0 && ry === 0)
             return;
         if (owns === 0) {
-            active = viewsAt(w.x, w.y).find(f => canMove(f, dx, dy)) ?? null;
-            owns = active ? 1 : runsAlong(target, dx, dy) ? 2 : -1;
+            active = viewsAt(w.x, w.y).find(f => canMove(f, rx, ry)) ?? null;
+            owns = active ? 1 : runsAlong(target, rx, ry) ? 2 : -1;
+            if (owns === 1) {
+                // one more flick of a row, or the first of a new one
+                const way = Math.abs(ry) >= Math.abs(rx) ? Math.sign(ry) : 2 * Math.sign(rx);
+                streak = liftAt > 0 && now - liftAt < Scroll.streakWindow && way === liftWay ? Math.min(4, streak + 1) : 0;
+                liftWay = way;
+            }
         }
         if (owns === 2)
             return;
@@ -222,11 +246,19 @@ MouseArea {
         }
         vx = 0;
         vy = 0;
-        samples = samples.filter(s => now - s.t <= 100).concat([
+        // how fast the fingers are going, over the last tenth of a second,
+        // is how much further than they the list goes
+        const recent = samples.filter(s => now - s.t <= 100);
+        const span = Math.max(0.03, recent.length ? (now - recent[0].t) / 1000 : 0);
+        const boost = Scroll.boost(Math.hypot(recent.reduce((a, s) => a + s.rx, rx), recent.reduce((a, s) => a + s.ry, ry)) / span, streak);
+        const dx = rx * boost, dy = ry * boost;
+        samples = recent.concat([
             {
                 t: now,
                 x: dx,
-                y: dy
+                y: dy,
+                rx: rx,
+                ry: ry
             }
         ]);
         moveBy(active, dx, dy);

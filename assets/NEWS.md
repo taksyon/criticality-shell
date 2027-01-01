@@ -24,6 +24,17 @@ remembers the newest it has shown by it); the heading's words are at most
 At least one line to try. Plain English, no code names where a plain word
 will do.
 
+## 2026-12-31 scroll-accel: Fast fingers scroll a list further
+
+Two fingers going fast on the touchpad now move a list in the shell
+further than they travel, and each flick that follows another the same way
+goes further still. Slow fingers move it exactly as far as before.
+
+- Flick down a long list or file several times in a row: each flick
+  carries further than the last. Then scroll slowly: it follows the
+  fingers line by line. Settings, Touchpad scrolling, Acceleration sets
+  how much (0 is off).
+
 ## 2026-12-31 colours-drawn: A file in the editor is coloured all the way down
 
 A file's colours past the first screenfuls were worked out but not drawn,

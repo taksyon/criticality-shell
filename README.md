@@ -471,7 +471,7 @@ flicker of bad signal before they lock on.
   the on-screen keyboard goes by. ([manual](docs/manual.md#touch-test))
 - **Pointer speed** set from the settings window, live in Hyprland.
   ([manual](docs/manual.md#pointer-speed))
-- **Touchpad scrolling** that coasts. ([manual](docs/manual.md#scrolling))
+- **Touchpad scrolling** that coasts, and speeds up under fast fingers and flick after flick. ([manual](docs/manual.md#scrolling))
 - **Every ✕ glows red** under the pointer, on tabs, lines, cards and keys
   alike. ([manual](docs/manual.md#keys-that-shut-or-remove))
 

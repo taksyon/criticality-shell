@@ -741,6 +741,12 @@ Singleton {
                 // A list carries on when the fingers lift, as fast as they were
                 // going, slowing to a stop. Fingers back on the pad catch it.
                 property bool coast: true
+                // Fast fingers move a list further than they travel, and
+                // more with each flick that follows another the same way;
+                // slow ones move it exactly as far, as before. `1` is up to
+                // two and a half times for a fast stroke, `0` none, `3` the
+                // most.
+                property real accel: 1
             }
 
             property JsonObject border: JsonObject {

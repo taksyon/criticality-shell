@@ -164,6 +164,7 @@ its own steps.
 | `speed` | `1` | How far a list moves for how far the fingers go: `1` is as far, `1.5` half as far again. |
 | `followHyprland` | `true` | Divide out Hyprland's scroll factors, so the shell keeps its own speed whatever they are set to for the apps. `false` takes the scroll as Hyprland sends it. |
 | `coast` | `true` | A list carries on when the fingers lift, as fast as they were going, slowing to a stop. Fingers back on the pad catch it. |
+| `accel` | `1` | Fast fingers move a list further than they travel, and more with each flick that follows another the same way; slow ones move it exactly as far, as before. `1` is up to two and a half times for a fast stroke, `0` none, `3` the most. |
 
 <!-- /keys -->
 

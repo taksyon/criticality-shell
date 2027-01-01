@@ -4080,6 +4080,13 @@ crit-shell ipc call nix survey          # what a collection would free
 Two fingers on the touchpad move every list in the shell as far as the
 fingers go (`scroll.speed` times that), and the list coasts on when they
 lift, slowing to a stop (`scroll.coast`); fingers back on the pad catch it.
+Fast fingers move a list further than they travel (`scroll.accel`): slow
+ones, reading line by line, move it exactly as far as they go, a fast
+stroke up to two and a half times as far, and each flick that follows
+another the same way within 0.7 s goes half as far again, up to four in a
+row, so a long list or file is crossed in a few flicks. The coast starts
+from the speed the list had, so it carries further too. A pause, or a
+flick the other way, starts from the plain speed again; `0` turns it off.
 While a plate holds the keyboard (the launcher, a pinned bar panel, the
 emoji picker and the like), Hyprland hands every wheel tick to the shell,
 wherever the pointer is: a tick over a plate goes to it as ever, and one

@@ -351,7 +351,8 @@ QtObject {
                             fields: [
                                 sl("scroll.speed", "Speed", "How far a list moves for how far two fingers go on the touchpad: 1 is as far, 1.5 half as far again. A mouse wheel keeps its own steps.", 0.25, 4, 0.05),
                                 ck("scroll.followHyprland", "Undo Hyprland's factors", "Divide out the scroll factors Hyprland sets for the apps (input:touchpad:scroll_factor, a window rule's scroll_touchpad), so the shell keeps its own speed. crit-shell ipc call scroll status shows what it reads."),
-                                ck("scroll.coast", "Coast", "A list carries on when the fingers lift, slowing to a stop.")
+                                ck("scroll.coast", "Coast", "A list carries on when the fingers lift, slowing to a stop."),
+                                sl("scroll.accel", "Acceleration", "Fast fingers move a list further than they travel, and more with each flick that follows another the same way, so a long list is crossed in a few flicks. Slow fingers move it exactly as far, as before. 0 turns it off.", 0, 3, 0.1)
                             ]
                         },
                         {

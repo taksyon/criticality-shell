@@ -43,6 +43,26 @@ Singleton {
         return Math.max(0.1, Config.scroll.speed) * undo;
     }
 
+    // How much further fast fingers move a list than slow ones
+    // (scroll.accel), for Coast: what their travel is multiplied by at
+    // `speed` px of list a second, on the `streak`-th flick in a row the
+    // same way (0 for the first). Slow fingers, under 600 px/s, always get
+    // 1: a list read line by line goes exactly as far as they do. From
+    // there it rises smoothly to its most at 3600 px/s, two and a half
+    // times at an accel of 1, and each flick that follows the last within
+    // streakWindow adds half as much again to a fast stroke, up to four.
+    function boost(speed: real, streak: int): real {
+        const a = Math.max(0, Math.min(3, Config.scroll.accel));
+        if (!(a > 0))
+            return 1;
+        const t = Math.max(0, Math.min(1, (speed - 600) / 3000));
+        const s = t * t * (3 - 2 * t);
+        return (1 + 1.5 * a * s) * (1 + 0.5 * a * s * Math.max(0, Math.min(4, streak)));
+    }
+    // ms from a flick's lift to the next one's first move for it to count
+    // as one more of a row
+    readonly property int streakWindow: 700
+
     // A wheel turned into whole steps (a month, a tab, a volume notch), for
     // a control that steps rather than scrolls: a mouse wheel steps once a
     // notch, as before; a touchpad once per 40 px of the
@@ -179,7 +199,7 @@ Singleton {
         // Hyprland's touchpad scroll factors, as the shell reads and undoes
         // them
         function status(): string {
-            return `layers: factor ${root.layerFactor}, gain ${root.gain(false).toFixed(2)}\nwindows: factor ${root.windowKnown ? root.windowFactor : "(not asked yet)"}, gain ${root.gain(true).toFixed(2)}\nspeed ${Config.scroll.speed}, coast ${Config.scroll.coast}, followHyprland ${Config.scroll.followHyprland}, natural ${root.natural}`;
+            return `layers: factor ${root.layerFactor}, gain ${root.gain(false).toFixed(2)}\nwindows: factor ${root.windowKnown ? root.windowFactor : "(not asked yet)"}, gain ${root.gain(true).toFixed(2)}\nspeed ${Config.scroll.speed}, accel ${Config.scroll.accel}, coast ${Config.scroll.coast}, followHyprland ${Config.scroll.followHyprland}, natural ${root.natural}`;
         }
         // read the factors from Hyprland again
         function refresh(): void {
