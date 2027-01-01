@@ -877,7 +877,10 @@ Singleton {
                 // screen. EDIT BAR in the bar's menu writes this (OWN LIST
                 // on its ENTRIES leaf, THIS SCREEN ONLY on its BAR leaf),
                 // and so does dragging the bar of such a screen to another
-                // edge.
+                // edge. Screens go by output name, so with one `shell.json`
+                // on several machines two screens of one name (two
+                // laptops' `eDP-1`) share an entry, unless it is written
+                // under `hosts.<name>.bar.screens`.
                 property var screens: ({})
                 // Named layouts of the bar, each a copy of some of the keys
                 // of `bar`, written as they are here: `{ "docked": { "outputs":

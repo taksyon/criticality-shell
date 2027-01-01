@@ -183,6 +183,9 @@ put on the bar, saved, renamed or removed is a change like the others.
   on. A screen's own bar keeps one width and one height, whichever edge
   it is on (the sizes kept for each edge, `bar.sideSizes`, are everyone's
   bar's).
+  A screen is known by its output's name: with one `shell.json` on
+  several machines, two screens of one name (two laptops' `eDP-1`) share
+  what is set here, unless it is under `hosts.<name>.bar.screens`.
 - **ALWAYS SHOWN** and **CLICK TO OPEN** (`bar.persistent`,
   `bar.clickToOpen`).
 - **WORKSPACE CELLS**: how many are shown (1 to 20), and **EMPTY CELLS**
