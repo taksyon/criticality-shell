@@ -730,6 +730,11 @@ The fake Hyprland and the stand-ins:
 - `rig.codex_calls()`: what the fake `codex` was sent by the shell's own
   bridge, services/assistant-codex.py (`fake_codex.py`: its turns, listed
   at the top of that file, go by the prompt's first word too).
+- A media player on the rig's bus: `fake_player.py NAME [IDENTITY]`,
+  started by the check with `rig.env()` and told what to be on its stdin
+  (a track and its metadata, lyrics in `xesam:asText`, the position, the
+  state, the rate: the top of that file). `checks/check_lyrics.py` has a
+  `with` for it.
 - `rig.stub_calls(cmd=None)`: the calls of the stand-in commands.
   A user unit named on a line of `active-units` in the rig's dir is one
   `systemctl is-active` says runs (the rig's shell has no user manager);

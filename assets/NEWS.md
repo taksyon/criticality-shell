@@ -24,6 +24,22 @@ remembers the newest it has shown by it); the heading's words are at most
 At least one line to try. Plain English, no code names where a plain word
 will do.
 
+## 2027-01-02 deck-lyrics: The tape deck shows the track's lyrics under the cover art
+
+A glass under the cover art has the lyrics the source gives: a player's
+own (plain text or LRC), and applesauce's with a time for each word. Timed
+lines follow the singing; it can be scrolled by hand and goes back after a
+few seconds. Settings, Dashboard, Tape deck, Lyrics turns it off.
+
+- Play a song in applesauce and open the tape deck: the line being sung
+  should be lit under the cover and move up as the song goes on.
+- Scroll the lyrics with two fingers, then leave them: after a few
+  seconds they should go back to the line being sung.
+- Drag the deck's seek bar to another part of the song: the lit line
+  should follow.
+- Play something with no lyrics: the glass should say so, and the deck
+  should stay the same height.
+
 ## 2027-01-01 radiography-picture-viewer: Radiography, a picture viewer of the shell's own
 
 IMAGE VIEWER on the apparatus rack (`:image` in the launcher, Open with

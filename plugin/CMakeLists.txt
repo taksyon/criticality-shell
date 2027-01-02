@@ -50,6 +50,8 @@
 #   MarkdownBlocks  Markdown cut into paragraphs and blocks of code, changed
 #                 only where the text changed (components/Markdown.qml)
 #   MarkdownTasks the boxes of a text's task lists, and the text with one ticked
+#   LyricSheet    a track's lyrics read into lines: plain text, LRC, applesauce's
+#                 JSON (services/Lyrics.qml)
 #   LeadInk       the slash command at the head of a message being typed, in its
 #                 colour (modules/assistant/MessageBox.qml)
 #   PathLinks     paths in a reply's words made links once they are there,
@@ -170,6 +172,7 @@ qt_add_qml_module(criticality
         src/picturebudget.h src/picturebudget.cpp
         src/markdownblocks.h src/markdownblocks.cpp
         src/markdowntasks.h src/markdowntasks.cpp
+        src/lyricsheet.h src/lyricsheet.cpp
         src/leadink.h src/leadink.cpp
         src/pathlinks.h src/pathlinks.cpp
         src/transcript.h src/transcript.cpp
@@ -237,13 +240,13 @@ qt6_generate_wayland_protocol_client_sources(criticality
 # which goes on reading Qt's headers. These have helpers of their own by a name
 # another source uses too, and are compiled by themselves. A new source whose
 # helper's name is taken fails the package's build ("redefinition of", or
-# "ambiguous"): give it another name, or add the source here. (markdowntasks,
-# shotstore and weblink have none: one more source in a run moves the rest
+# "ambiguous"): give it another name, or add the source here. (lyricsheet,
+# markdowntasks, shotstore and weblink have none: one more source in a run moves the rest
 # along, and procmonitor and systemmonitor, both with a Row, came to be in
 # the same one.)
 set_source_files_properties(
     src/codeassist.cpp src/codedocument.cpp src/codewithin.cpp
-    src/deskcalibration.cpp src/laptopports.cpp
+    src/deskcalibration.cpp src/laptopports.cpp src/lyricsheet.cpp
     src/markdownhtml.cpp src/markdowntasks.cpp src/portcalibration.cpp
     src/powermeter.cpp src/shotstore.cpp src/sysreadcpu.cpp src/sysreadio.cpp
     src/sysreadpower.cpp src/textbox.cpp src/weblink.cpp

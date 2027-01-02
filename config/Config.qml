@@ -1343,6 +1343,18 @@ Singleton {
                     // playlists interface need no token. Keep such a file out
                     // of any repository.
                     property string ciderToken: "~/.config/criticality/cider-token"
+                    // Lyrics under the deck's cover art, when the source
+                    // gives any: a player's own (the MPRIS field
+                    // `xesam:asText`, plain text or LRC), applesauce's, or
+                    // what `crit-shell ipc call lyrics set` was given. Lines
+                    // with times follow the singing. `false` leaves the
+                    // window out and asks nothing of any source.
+                    property bool lyrics: true
+                    // The port of applesauce's control API (`port` in
+                    // `~/.config/applesauce/config.toml`), asked for a
+                    // track's lyrics with the time of each word while
+                    // applesauce is on the deck and the deck is in view.
+                    property int applesaucePort: 10767
                 }
             }
 

@@ -13,7 +13,8 @@ import qs.components
 
 // MEDIA: the tape deck. Cover art on the monitor; the track runs from the
 // supply reel to the take-up reel past the head as it plays, so how much
-// tape is on each reel is how far through it you are. VU meters and a
+// tape is on each reel is how far through it you are. Under the cover, the
+// track's lyrics when its source gives any (LyricGlass). VU meters and a
 // spectrum on the head read what's actually coming out of the speakers
 // (AudioMeter, only while this page is up). The output's volume and
 // hardware transport keys underneath; SOURCE brings up the source selector over the reels: every
@@ -62,10 +63,27 @@ Item {
             width: parent.width
             spacing: Tokens.s(22)
 
-            ArtWindow {
+            Column {
+                id: left
+
                 width: Tokens.s(236)
-                height: Tokens.s(236)
-                source: Players.artSource(root.player?.trackArtUrl)
+                spacing: Tokens.s(10)
+
+                ArtWindow {
+                    width: Tokens.s(236)
+                    height: Tokens.s(236)
+                    source: Players.artSource(root.player?.trackArtUrl)
+                }
+                // the lyrics, in the room the deck's own height leaves
+                // under the cover: the plate is no taller for them, and
+                // the same height with lyrics and without
+                LyricGlass {
+                    objectName: "deckLyrics"
+                    visible: Lyrics.wanted
+                    width: parent.width
+                    height: Math.max(Tokens.s(72), right.height - Tokens.s(236) - left.spacing)
+                    live: root.live
+                }
             }
 
             Column {

@@ -845,7 +845,9 @@ QtObject {
                                     hint: "player name"
                                 }),
                                 tx("dashboard.media.workspace", "App workspace", "The special workspace a music app opens on when SOURCE starts it (Hyprland), so it takes no tile where you are; the view goes to it once it is up. Empty starts it on the current workspace.", "special workspace name"),
-                                tx("dashboard.media.ciderToken", "Cider token file", "Optional: a file holding a Cider app token, for the deck's playlists of Cider. Without it the first token made in Cider is used (Settings, Connectivity, Manage External Application Access). Players with the standard playlists interface need none.", "path to a file", root.aFile)
+                                tx("dashboard.media.ciderToken", "Cider token file", "Optional: a file holding a Cider app token, for the deck's playlists of Cider. Without it the first token made in Cider is used (Settings, Connectivity, Manage External Application Access). Players with the standard playlists interface need none.", "path to a file", root.aFile),
+                                sw("dashboard.media.lyrics", "Lyrics", "Under the cover art, when the source gives any: a player's own (MPRIS xesam:asText, plain or LRC), applesauce's, or what ipc call lyrics set was given. Lines with times follow the singing."),
+                                sp("dashboard.media.applesaucePort", "applesauce port", "The port of applesauce's control API, asked for a track's lyrics with word times while applesauce is on the deck and the deck is in view.", 1, 65535, 1, "")
                             ]
                         },
                         {

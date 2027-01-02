@@ -108,7 +108,7 @@ EXAMPLE_TARGETS = {"logbook"}
 
 # the page's sections, in order, and the targets in each
 GROUPS = [
-    ("Panels", ["bar", "dashboard", "terminal", "controls", "apps", "notifs", "osd", "media", "panels"]),
+    ("Panels", ["bar", "dashboard", "terminal", "controls", "apps", "notifs", "osd", "media", "lyrics", "panels"]),
     ("Launcher and tools", ["launcher", "tools", "bay", "emoji", "calc", "assistant", "assistant-window", "timer",
                             "stopwatch", "checklist", "handover", "cheatsheet", "ipcref", "switcher", "fuelmap", "settings", "network-window",
                             "bluetooth-window", "alarm-history", "grapher", "osk", "pick"]),

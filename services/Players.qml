@@ -524,6 +524,12 @@ Singleton {
 
     readonly property real position: Math.max(0, rawPosition - trackStart)
     readonly property real length: Math.max(0, rawLength - trackStart)
+    // The position this instant, not as of the last tick (`position` is
+    // read anew only then): for what must know when a moment of the track
+    // comes (services/Lyrics.qml).
+    function positionNow(): real {
+        return Math.max(0, (active?.position ?? 0) - trackStart);
+    }
     // Some sources have no timecode: Firefox, for a site that doesn't tell
     // it, reports position 0 and no length. For those the counter runs on
     // our own count (elapsed), the length shows --:--, and there's no seek.

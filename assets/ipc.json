@@ -157,6 +157,26 @@
    ]
   },
   {
+   "title": "lyrics",
+   "group": "Panels",
+   "tab": 0,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "lyrics set <text>",
+     "desc": "give the track on the tape deck its lyrics: plain text, a line to a line, or LRC ([mm:ss.xx]words); they hold until the track changes"
+    },
+    {
+     "call": "lyrics clear",
+     "desc": "take the lyrics given by `set` away again"
+    },
+    {
+     "call": "lyrics status",
+     "desc": "the deck's lyrics: whether there are any, where from, how many lines and the one being sung"
+    }
+   ]
+  },
+  {
    "title": "panels",
    "group": "Panels",
    "tab": 0,

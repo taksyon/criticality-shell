@@ -125,6 +125,9 @@ ShellRoot {
         Displays.available;
         // the charge limit answers `ipc call charge` from the start
         ChargeLimit.available;
+        // the deck's lyrics answer `ipc call lyrics` from the start (they
+        // read nothing until the deck is in view)
+        Lyrics.wanted;
         // and the power switches `ipc call power`
         PowerSwitches.hasUsb;
         // the port map answers `ipc call ports` from the start (it reads

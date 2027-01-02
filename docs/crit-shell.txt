@@ -133,6 +133,15 @@ COMMANDS
     media playlist <name>       play one of them, by its name
     media next|prev             the next or previous source
     media toggle                play or pause what's on the deck
+    lyrics set <text>           give the track on the tape deck its
+                                lyrics: plain text, a line to a line, or
+                                LRC ([mm:ss.xx]words); they hold until
+                                the track changes
+    lyrics clear                take the lyrics given by `set` away
+                                again
+    lyrics status               the deck's lyrics: whether there are
+                                any, where from, how many lines and the
+                                one being sung
     panels dismiss              put away what is out: the window
                                 switcher first, then the cheatsheet,
                                 else the panels out on the focused

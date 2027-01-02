@@ -229,7 +229,9 @@
             "apps": [],
             "hidden": [],
             "workspace": "music",
-            "ciderToken": "~/.config/criticality/cider-token"
+            "ciderToken": "~/.config/criticality/cider-token",
+            "lyrics": true,
+            "applesaucePort": 10767
         }
     },
     "osd": {
