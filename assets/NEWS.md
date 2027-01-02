@@ -24,6 +24,17 @@ remembers the newest it has shown by it); the heading's words are at most
 At least one line to try. Plain English, no code names where a plain word
 will do.
 
+## 2027-01-02 deck-keys-applesauce: The deck's favourite, library and autoplay keys work with applesauce
+
+With applesauce on the tape deck the second row of keys has autoplay, the
+heart and the library key, as it has for Cider, with no token to make.
+SOURCE offers applesauce when it is not running.
+
+- With applesauce playing, open the tape deck and press the heart: it
+  should light, and the song should be in your favourites in applesauce.
+- Press the playlists key beside SOURCE: your playlists should be
+  listed, and a click should play one.
+
 ## 2027-01-02 deck-lyrics: The tape deck shows the track's lyrics under the cover art
 
 A glass under the cover art has the lyrics the source gives: a player's

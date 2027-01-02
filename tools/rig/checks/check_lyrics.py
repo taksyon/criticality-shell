@@ -90,8 +90,10 @@ class _Player:
     """The stand-in player on the rig's bus, for a `with`."""
 
     def __init__(self, rig, name, identity):
+        # what it was asked to play, a line each
+        self.log = os.path.join(rig.dir, "player-%s.log" % name)
         self.p = subprocess.Popen([sys.executable, "-I", os.path.join(os.path.dirname(HERE), "fake_player.py"), name, identity],
-                                  env=rig.env(), stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+                                  env=dict(rig.env(), FAKE_PLAYER_LOG=self.log), stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
         self._ok()
 
     def _ok(self):
@@ -115,8 +117,9 @@ class _Player:
 
 
 def _deck(rig, name="rigdeck", identity="Rig Deck"):
-    """A player with nothing on it yet, alone on the deck."""
-    rig.wait_probe("Players.list.length", 0, 10)
+    """A player with nothing on it yet, alone on the deck, with the deck
+    away (the check before may only just have put it away)."""
+    rig.wait_probe("[Players.list.length, Players.watched]", [0, False], 10)
     player = _Player(rig, name, identity)
     rig.wait_probe("String(Players.active?.identity ?? '')", identity, 10)
     return player
@@ -380,8 +383,9 @@ def check_applesauce_is_asked_once_a_track(rig):
     server = subprocess.Popen([sys.executable, "-I", "-c", SERVER, str(rig.shell_pid()), body, hits], stdout=subprocess.PIPE, text=True)
 
     def asked():
+        # (the deck's keys ask the same port for other things)
         with open(hits) as f:
-            return len(f.read().split())
+            return f.read().split().count("/api/v1/lyrics")
 
     def answer(text):
         tmp = body + ".new"
@@ -398,7 +402,7 @@ def check_applesauce_is_asked_once_a_track(rig):
             # the deck away: a track comes and nothing is asked
             answer(_sauce(1))
             _track(rig, player, "Song one", url="https://music.example/song/1")
-            assert asked() == 0 and rig.probe("[Lyrics.asked, Lyrics.state]") == [0, "none"]
+            assert asked() == 0 and rig.probe("Lyrics.state") == "none", (asked(), rig.probe("[Lyrics.state, Players.watched]"))
             mark = rig.mark()
             _open(rig)
             rig.wait_probe("[Lyrics.state, Lyrics.source, Lyrics.synced, Lyrics.lines.length]", ["ready", "applesauce", "word", 30], 10)

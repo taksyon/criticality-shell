@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # services/playlists.py
 """The tape deck's playlists: what a music player offers, and playing one.
-And, for Cider, what MPRIS has no word for: the track's place in your
-favourites and library, and autoplay.
+And, for Cider and applesauce, what MPRIS has no word for: the track's
+place in your favourites and library, and autoplay.
 
     playlists.py list <bus name>        one JSON object on stdout
     playlists.py play <bus name> <id>
@@ -20,7 +20,14 @@ Three ways in, tried in this order for the player named:
   broker  the cider-library-api broker (127.0.0.1:10800), where that is
           set up: it holds the token itself.
   mpris   org.mpris.MediaPlayer2.Playlists, the standard interface, for
-          any player that has it (Strawberry, Rhythmbox, ...), by busctl.
+          any player that has it (Strawberry, Rhythmbox, applesauce, ...),
+          by busctl.
+
+`state` and `do` go to the local API Cider has and applesauce has too, in
+Cider's shapes (`speaks`): Cider's with the app token, applesauce's
+(127.0.0.1, the port $CRITICALITY_APPLESAUCE_PORT names, 10767 without)
+with none, since it asks for none. applesauce's playlists come the
+standard way, which wants nothing set up.
 
 `list` prints {"ok": true, "via": ..., "playlists": [{"id", "name"}]} or
 {"ok": false, "reason": "UPPER CASE, FOR THE DECK"}. An id carries its way
@@ -41,6 +48,21 @@ IFACE = "org.mpris.MediaPlayer2.Playlists"
 
 class Refused(Exception):
     pass
+
+
+def speaks(bus):
+    """Which player's local API (Cider's, in Cider's shapes) is behind this
+    bus name: "cider", "applesauce", or "" for a player with none."""
+    name = bus.lower()
+    return "cider" if "cider" in name else "applesauce" if "applesauce" in name else ""
+
+
+def api(who):
+    """Where that player's API is, and the headers it wants: (base, headers)."""
+    if who == "applesauce":
+        port = os.environ.get("CRITICALITY_APPLESAUCE_PORT", "")
+        return "http://127.0.0.1:%s/api/v1" % (port if port.isdigit() else "10767"), {}
+    return CIDER, {"apptoken": token()}
 
 
 def post(url, body, headers=None, timeout=6):
@@ -100,22 +122,24 @@ def get(url, headers=None, timeout=4):
         raise Refused("unreachable: %s" % e)
 
 
-def cider_state(bus):
-    if "cider" not in bus.lower():
+def api_state(bus):
+    who = speaks(bus)
+    if not who:
         return {"ok": False}
-    head = {"apptoken": token()}
+    base, head = api(who)
     try:
-        info = get(CIDER + "/playback/now-playing", head).get("info") or {}
-        auto = get(CIDER + "/playback/autoplay", head).get("value")
+        info = get(base + "/playback/now-playing", head).get("info") or {}
+        auto = get(base + "/playback/autoplay", head).get("value")
     except Refused:
         return {"ok": False}
     return {"ok": True, "favorite": bool(info.get("inFavorites")), "library": bool(info.get("inLibrary")), "autoplay": bool(auto)}
 
 
-def cider_do(bus, what):
-    if "cider" not in bus.lower():
+def api_do(bus, what):
+    who = speaks(bus)
+    if not who:
         return {"ok": False}
-    head = {"apptoken": token()}
+    base, head = api(who)
     path, body = {
         "favorite": ("/playback/set-rating", {"rating": 1}),
         "unfavorite": ("/playback/set-rating", {"rating": 0}),
@@ -123,13 +147,13 @@ def cider_do(bus, what):
         "autoplay": ("/playback/toggle-autoplay", {}),
     }[what]
     try:
-        post(CIDER + path, body, head)
+        post(base + path, body, head)
     except Refused:
         return {"ok": False}
-    # Cider's own record of the track takes a moment to follow
+    # the player's own record of the track takes a moment to follow
     import time
     time.sleep(0.8)
-    return cider_state(bus)
+    return api_state(bus)
 
 
 def cider_list(tok):
@@ -171,7 +195,8 @@ def mpris_list(bus):
 
 def listing(bus):
     reason = ""
-    if "cider" in bus.lower():
+    # (applesauce's come the standard way below: nothing to set up)
+    if speaks(bus) == "cider":
         tok = token()
         try:
             return {"ok": True, "via": "cider", "playlists": cider_list(tok)}
@@ -221,10 +246,10 @@ def main(argv):
         print(json.dumps({"ok": True}))
         return 0
     if len(argv) >= 3 and argv[1] == "state":
-        print(json.dumps(cider_state(argv[2])))
+        print(json.dumps(api_state(argv[2])))
         return 0
     if len(argv) >= 4 and argv[1] == "do" and argv[3] in ("favorite", "unfavorite", "library", "autoplay"):
-        print(json.dumps(cider_do(argv[2], argv[3])))
+        print(json.dumps(api_do(argv[2], argv[3])))
         return 0
     print(__doc__, file=sys.stderr)
     return 2

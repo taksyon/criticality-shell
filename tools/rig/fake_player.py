@@ -18,6 +18,10 @@ with a line "ok" once the bus has been told:
     {"seek": 61.5}         the position, in seconds
     {"status": "Paused"}   or "Playing", "Stopped"
     {"rate": 2}
+    {"playlists": ["Morning", "Night"]}
+                           what org.mpris.MediaPlayer2.Playlists lists (one
+                           played is a line "playlist <name>" in the file
+                           $FAKE_PLAYER_LOG names)
 
 A check starts it with the rig's environment (`Rig.env()`), and ends it by
 closing its stdin."""
@@ -34,6 +38,7 @@ ALIGN = {"y": 1, "b": 4, "n": 2, "q": 2, "i": 4, "u": 4, "x": 8, "t": 8, "d": 8,
 FMT = {"y": "B", "b": "I", "n": "h", "q": "H", "i": "i", "u": "I", "x": "q", "t": "Q", "d": "d"}
 ROOT = "org.mpris.MediaPlayer2"
 PLAYER = "org.mpris.MediaPlayer2.Player"
+LISTS = "org.mpris.MediaPlayer2.Playlists"
 PROPS = "org.freedesktop.DBus.Properties"
 PATH = "/org/mpris/MediaPlayer2"
 
@@ -212,6 +217,7 @@ class Player:
         self.at = time.monotonic()
         self.meta = {}
         self.tracks = 0
+        self.playlists = []
         self.state = threading.Lock()
 
     def position(self):
@@ -231,6 +237,9 @@ class Player:
                     "Volume": ("d", 1.0), "Position": ("x", int(self.position() * 1e6)), "MinimumRate": ("d", 0.25),
                     "MaximumRate": ("d", 4.0), "CanGoNext": ("b", True), "CanGoPrevious": ("b", True),
                     "CanPlay": ("b", True), "CanPause": ("b", True), "CanSeek": ("b", True), "CanControl": ("b", True)}
+        if iface == LISTS:
+            return {"PlaylistCount": ("u", len(self.playlists)), "Orderings": ("as", ["Alphabetical"]),
+                    "ActivePlaylist": ("(b(oss))", (False, ("/", "", "")))}
         return {}
 
     def changed(self, *names):
@@ -273,6 +282,8 @@ class Player:
                 else:
                     self.meta["xesam:asText"] = ("s", order["text"])
                 self.changed("Metadata")
+            if "playlists" in order:
+                self.playlists = list(order["playlists"])
             if "status" in order:
                 self.set_status(order["status"])
             if "rate" in order:
@@ -304,6 +315,13 @@ class Player:
                 return "", ()
             if iface == "org.freedesktop.DBus.Introspectable":
                 return "s", ("<node><interface name=\"%s\"/><interface name=\"%s\"/></node>" % (ROOT, PLAYER),)
+            if iface == LISTS and member == "GetPlaylists":
+                return "a(oss)", ([("/rig/playlist/%d" % i, name, "") for i, name in enumerate(self.playlists)],)
+            if iface == LISTS and member == "ActivatePlaylist":
+                if os.environ.get("FAKE_PLAYER_LOG"):
+                    with open(os.environ["FAKE_PLAYER_LOG"], "a") as f:
+                        f.write("playlist %s\n" % self.playlists[int(args[0].rsplit("/", 1)[1])])
+                return "", ()
             if iface == PLAYER or not iface:
                 if member in ("Play", "Pause", "PlayPause", "Stop"):
                     self.set_status({"Play": "Playing", "Pause": "Paused", "Stop": "Stopped",

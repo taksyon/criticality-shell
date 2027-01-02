@@ -101,7 +101,7 @@ Singleton {
     // Music apps that look like players: in the Music category, or Audio
     // players that aren't for video, or one of the usual names (Cider and
     // Spotify file themselves as Audio alone)
-    readonly property var knownApps: /cider|spotify|tidal|deezer|qobuz|amberol|rhythmbox|lollypop|elisa|strawberry|clementine|audacious|quodlibet|feishin|sublime-music|youtube-?music|nuclear|g4music|gapless|cmus|ncspot|psst|spot\b|harmonoid|musikcube|euphonica|tauon|mousai|plexamp|jellyfin.*(music|media)|navidrome|supersonic/i
+    readonly property var knownApps: /cider|applesauce|spotify|tidal|deezer|qobuz|amberol|rhythmbox|lollypop|elisa|strawberry|clementine|audacious|quodlibet|feishin|sublime-music|youtube-?music|nuclear|g4music|gapless|cmus|ncspot|psst|spot\b|harmonoid|musikcube|euphonica|tauon|mousai|plexamp|jellyfin.*(music|media)|navidrome|supersonic/i
     function isMusicApp(e: DesktopEntry): bool {
         if (!e || e.noDisplay)
             return false;
@@ -295,32 +295,34 @@ Singleton {
         };
     }
 
-    // ---- Cider's extras ------------------------------------------------------
+    // ---- the extras of Cider and applesauce ----------------------------------
 
-    // What Cider's own API knows and MPRIS doesn't, for the deck's keys:
-    // { favorite, library, autoplay }, or null for any other source (or a
-    // Cider that won't answer). Read while the deck is in view (`watched`),
-    // at each track, and after each key.
+    // What a player's own local API knows and MPRIS doesn't, for the deck's
+    // keys: { favorite, library, autoplay }, or null for a source with no
+    // such API (or one that won't answer). Cider has it, and applesauce the
+    // same one in Cider's shapes, with no token (playlists.py, `speaks`).
+    // Read while the deck is in view (`watched`), at each track, and after
+    // each key.
     property var extras: null
     property bool watched: false
-    readonly property bool isCider: /cider/i.test(String(active?.dbusName ?? ""))
+    readonly property bool hasApi: /cider|applesauce/i.test(String(active?.dbusName ?? ""))
 
     function readExtras(action: string): void {
         const bus = String(active?.dbusName ?? "");
-        if (!isCider || !bus) {
+        if (!hasApi || !bus) {
             extras = null;
             return;
         }
         if (extra.running) {
             if (action)
-                extraNext = action;
+                extraNext = extraNext.concat([action]);
             return;
         }
         extra.command = ["setpriv", "--pdeathsig", "TERM", Quickshell.env("CRITICALITY_PYTHON") || "python3", helper].concat(action ? ["do", bus, action] : ["state", bus]);
         extra.running = true;
     }
     function extraDo(action: string): void {
-        // the lamp follows the key at once; Cider's answer corrects it
+        // the lamp follows the key at once; the player's answer corrects it
         if (extras) {
             const e = Object.assign({}, extras);
             if (action === "favorite" || action === "unfavorite")
@@ -333,7 +335,9 @@ Singleton {
         }
         readExtras(action);
     }
-    property string extraNext: ""
+    // the keys pressed while the one before was still on its way, in order
+    // (one kept alone, a second press in that time lost the first)
+    property var extraNext: []
 
     Process {
         id: extra
@@ -351,10 +355,10 @@ Singleton {
                     const was = root.extras;
                     if (!was || was.favorite !== got.favorite || was.library !== got.library || was.autoplay !== got.autoplay)
                         root.extras = got;
-                } else if (!root.extras || !root.isCider)
+                } else if (!root.extras || !root.hasApi)
                     root.extras = null;
-                const next = root.extraNext;
-                root.extraNext = "";
+                const next = root.extraNext[0] ?? "";
+                root.extraNext = root.extraNext.slice(1);
                 if (next)
                     Qt.callLater(() => root.readExtras(next));
             }
@@ -364,10 +368,10 @@ Singleton {
         interval: 6000
         repeat: true
         triggeredOnStart: true
-        running: root.watched && root.isCider
+        running: root.watched && root.hasApi
         onTriggered: root.readExtras("")
     }
-    onIsCiderChanged: if (!isCider)
+    onHasApiChanged: if (!hasApi)
         extras = null
 
     Process {
@@ -402,7 +406,8 @@ Singleton {
     readonly property bool playlistsBusy: lister.running
     readonly property string helper: Quickshell.shellDir + "/services/playlists.py"
     readonly property var helperEnv: ({
-            CRITICALITY_CIDER_TOKEN: Config.dashboard.media.ciderToken
+            CRITICALITY_CIDER_TOKEN: Config.dashboard.media.ciderToken,
+            CRITICALITY_APPLESAUCE_PORT: String(Config.dashboard.media.applesaucePort)
         })
 
     function loadPlaylists(): void {

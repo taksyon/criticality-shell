@@ -813,8 +813,9 @@ Item {
 
                 // ---- the order of play, and the track itself -----------
                 // what the source can do: shuffle and repeat by MPRIS; with
-                // Cider on the deck, autoplay, the track into favourites
-                // and the library (its own API); and the app into view
+                // Cider or applesauce on the deck, autoplay, the track into
+                // favourites and the library (its own API); and the app
+                // into view
                 Row {
                     spacing: Tokens.s(8)
                     visible: !!root.player

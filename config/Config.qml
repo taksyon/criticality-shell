@@ -1351,9 +1351,11 @@ Singleton {
                     // window out and asks nothing of any source.
                     property bool lyrics: true
                     // The port of applesauce's control API (`port` in
-                    // `~/.config/applesauce/config.toml`), asked for a
-                    // track's lyrics with the time of each word while
-                    // applesauce is on the deck and the deck is in view.
+                    // `~/.config/applesauce/config.toml`). With applesauce
+                    // on the deck and the deck in view it is asked for the
+                    // track's lyrics with the time of each word, and for
+                    // what the favourite, library and autoplay keys show
+                    // and do. It wants no token.
                     property int applesaucePort: 10767
                 }
             }
